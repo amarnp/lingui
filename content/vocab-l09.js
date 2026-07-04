@@ -1,0 +1,343 @@
+/* =============================================================================
+   vocab-l09.js — dictionary entries for Lesson 9 (irregular and stem-changing
+   verbs in the present). Every entry is a verb and carries a `conjugation`
+   block with the correct irregular/stem-changed present indicative, including
+   the non-diphthongizing vos form where relevant. Extends window.SP_CONTENT.vocab.
+   ========================================================================== */
+(function () {
+  const C = (window.SP_CONTENT = window.SP_CONTENT || {});
+  const V = (C.vocab = C.vocab || {});
+  function add(slug, e) { e.slug = slug; V[slug] = e; }
+
+  /* ---------- e > ie stem-changers ---------- */
+  add("querer", {
+    word: "querer", pos: "verbo irregular (de cambio vocálico e>ie), transitivo", gender: null, plural: null, pron: "/keˈɾeɾ/",
+    definition: "To want; to love (a person). One of the most frequent verbs in Spanish.",
+    register: "neutral",
+    examples: [{ es: "Quiero aprender español.", en: "I want to learn Spanish." },
+               { es: "Te quiero mucho.", en: "I love you very much." }],
+    etymology: "From Latin quaerere ('to seek, ask for').",
+    synonyms: ["desear", "amar (the 'to love' sense)"], antonyms: ["rechazar", "odiar"],
+    dialect: "querer + a + person = 'to love' someone; querer + infinitive = 'to want to (do)'. With vos the stem does NOT diphthongize: vos querés.",
+    family: ["querido", "quisiera", "bienquerer"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — querer (e>ie)",
+      rows: [["yo", "quiero"], ["tú / vos", "quieres / querés"], ["él, ella, usted", "quiere"],
+             ["nosotros/as", "queremos"], ["vosotros/as", "queréis"], ["ellos/as, ustedes", "quieren"]] },
+  });
+  add("pensar", {
+    word: "pensar", pos: "verbo irregular (de cambio vocálico e>ie), transitivo/intransitivo", gender: null, plural: null, pron: "/penˈsaɾ/",
+    definition: "To think; to have an opinion; pensar + infinitive = to plan/intend to (do).",
+    register: "neutral",
+    examples: [{ es: "Pienso que tienes razón.", en: "I think you're right." },
+               { es: "Pensamos viajar en julio.", en: "We plan to travel in July." }],
+    etymology: "From Latin pensare ('to weigh, ponder'), frequentative of pendere.",
+    synonyms: ["opinar", "reflexionar", "creer"], antonyms: [],
+    dialect: "pensar en = 'to think about'; pensar de = 'to think of (an opinion)'; pensar que = 'to think that'. With vos: vos pensás.",
+    family: ["pensamiento", "pensador", "pensativo"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — pensar (e>ie)",
+      rows: [["yo", "pienso"], ["tú / vos", "piensas / pensás"], ["él, ella, usted", "piensa"],
+             ["nosotros/as", "pensamos"], ["vosotros/as", "pensáis"], ["ellos/as, ustedes", "piensan"]] },
+  });
+  add("empezar", {
+    word: "empezar", pos: "verbo irregular (de cambio vocálico e>ie; ortográfico z>c), transitivo/intransitivo", gender: null, plural: null, pron: "/em.peˈsaɾ/",
+    definition: "To begin, to start.",
+    register: "neutral",
+    examples: [{ es: "La clase empieza a las nueve.", en: "The class begins at nine." },
+               { es: "Empiezo a entender.", en: "I'm starting to understand." }],
+    etymology: "From em- + pieza ('piece'), i.e. 'to break into pieces / take the first piece'.",
+    synonyms: ["comenzar", "iniciar"], antonyms: ["terminar", "acabar"],
+    dialect: "empezar a + infinitive = 'to begin to (do)'. In writing, z becomes c before e (empecé). With vos: vos empezás.",
+    family: ["empiezo (noun, rare)", "comienzo"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — empezar (e>ie)",
+      rows: [["yo", "empiezo"], ["tú / vos", "empiezas / empezás"], ["él, ella, usted", "empieza"],
+             ["nosotros/as", "empezamos"], ["vosotros/as", "empezáis"], ["ellos/as, ustedes", "empiezan"]] },
+  });
+  add("entender", {
+    word: "entender", pos: "verbo irregular (de cambio vocálico e>ie), transitivo/intransitivo", gender: null, plural: null, pron: "/en.tenˈdeɾ/",
+    definition: "To understand; to grasp meaning.",
+    register: "neutral",
+    examples: [{ es: "No entiendo la pregunta.", en: "I don't understand the question." },
+               { es: "¿Entiendes español?", en: "Do you understand Spanish?" }],
+    etymology: "From Latin intendere ('to stretch toward, direct one's attention').",
+    synonyms: ["comprender", "captar"], antonyms: [],
+    dialect: "Near-synonym of comprender; entender is the more everyday choice. With vos: vos entendés.",
+    family: ["entendimiento", "entendido", "malentendido"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — entender (e>ie)",
+      rows: [["yo", "entiendo"], ["tú / vos", "entiendes / entendés"], ["él, ella, usted", "entiende"],
+             ["nosotros/as", "entendemos"], ["vosotros/as", "entendéis"], ["ellos/as, ustedes", "entienden"]] },
+  });
+  add("preferir", {
+    word: "preferir", pos: "verbo irregular (de cambio vocálico e>ie), transitivo", gender: null, plural: null, pron: "/pɾe.feˈɾiɾ/",
+    definition: "To prefer; to like better.",
+    register: "neutral",
+    examples: [{ es: "Prefiero el té al café.", en: "I prefer tea to coffee." },
+               { es: "¿Qué prefieres, cine o teatro?", en: "Which do you prefer, cinema or theater?" }],
+    etymology: "From Latin praeferre ('to carry before, place in front').",
+    synonyms: ["decantarse por"], antonyms: [],
+    dialect: "preferir A a B = 'to prefer A to B'. An -ir e>ie verb (also e>i in other tenses). With vos: vos preferís.",
+    family: ["preferencia", "preferible", "preferido"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — preferir (e>ie)",
+      rows: [["yo", "prefiero"], ["tú / vos", "prefieres / preferís"], ["él, ella, usted", "prefiere"],
+             ["nosotros/as", "preferimos"], ["vosotros/as", "preferís"], ["ellos/as, ustedes", "prefieren"]] },
+  });
+
+  /* ---------- o > ue (and u > ue) stem-changers ---------- */
+  add("poder", {
+    word: "poder", pos: "verbo irregular (de cambio vocálico o>ue) / m.", gender: "m. (as noun: el poder, 'power')", plural: null, pron: "/poˈðeɾ/",
+    definition: "To be able to, can; may (permission/possibility). As a noun, el poder = 'power'.",
+    register: "neutral",
+    examples: [{ es: "No puedo ir hoy.", en: "I can't go today." },
+               { es: "¿Puedes ayudarme?", en: "Can you help me?" }],
+    etymology: "From Vulgar Latin potere, reshaping Classical Latin posse ('to be able').",
+    synonyms: ["ser capaz de"], antonyms: [],
+    dialect: "poder + infinitive = 'can/be able to (do)'. Note the irregular yo puedo (o>ue). With vos: vos podés (no diphthong).",
+    family: ["poder (noun)", "poderoso", "posible"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — poder (o>ue)",
+      rows: [["yo", "puedo"], ["tú / vos", "puedes / podés"], ["él, ella, usted", "puede"],
+             ["nosotros/as", "podemos"], ["vosotros/as", "podéis"], ["ellos/as, ustedes", "pueden"]] },
+  });
+  add("volver", {
+    word: "volver", pos: "verbo irregular (de cambio vocálico o>ue), intransitivo/transitivo", gender: null, plural: null, pron: "/bolˈβeɾ/",
+    definition: "To return, come/go back; volver a + infinitive = to (do) again.",
+    register: "neutral",
+    examples: [{ es: "Vuelvo a casa a las seis.", en: "I return home at six." },
+               { es: "Vuelvo a leer el libro.", en: "I'm reading the book again." }],
+    etymology: "From Latin volvere ('to roll, turn'). Irregular past participle: vuelto.",
+    synonyms: ["regresar", "retornar", "tornar (lit.)"], antonyms: ["irse", "marcharse"],
+    dialect: "In much of Latin America regresar is the everyday word for 'to return'; volver is also common. With vos: vos volvés.",
+    family: ["vuelta", "vuelto", "revolver", "devolver"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — volver (o>ue)",
+      rows: [["yo", "vuelvo"], ["tú / vos", "vuelves / volvés"], ["él, ella, usted", "vuelve"],
+             ["nosotros/as", "volvemos"], ["vosotros/as", "volvéis"], ["ellos/as, ustedes", "vuelven"]] },
+  });
+  add("dormir", {
+    word: "dormir", pos: "verbo irregular (de cambio vocálico o>ue), intransitivo", gender: null, plural: null, pron: "/doɾˈmiɾ/",
+    definition: "To sleep. Reflexive dormirse = to fall asleep.",
+    register: "neutral",
+    examples: [{ es: "Duermo ocho horas.", en: "I sleep eight hours." },
+               { es: "El bebé duerme.", en: "The baby is sleeping." }],
+    etymology: "From Latin dormire.",
+    synonyms: ["descansar", "reposar"], antonyms: ["despertar", "velar"],
+    dialect: "An -ir o>ue verb (also o>u in other tenses: durmió, durmiendo). With vos: vos dormís.",
+    family: ["sueño", "dormitorio", "adormecer", "dormilón"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — dormir (o>ue)",
+      rows: [["yo", "duermo"], ["tú / vos", "duermes / dormís"], ["él, ella, usted", "duerme"],
+             ["nosotros/as", "dormimos"], ["vosotros/as", "dormís"], ["ellos/as, ustedes", "duermen"]] },
+  });
+  add("encontrar", {
+    word: "encontrar", pos: "verbo irregular (de cambio vocálico o>ue), transitivo", gender: null, plural: null, pron: "/eŋ.konˈtɾaɾ/",
+    definition: "To find; to come across. Reflexive encontrarse = to be located; to meet (up); to feel (a certain way).",
+    register: "neutral",
+    examples: [{ es: "No encuentro mis llaves.", en: "I can't find my keys." },
+               { es: "Me encuentro bien.", en: "I feel fine." }],
+    etymology: "From en- + contra ('against'), i.e. 'to come up against'.",
+    synonyms: ["hallar", "topar con"], antonyms: ["perder"],
+    dialect: "encontrarse con alguien = 'to run into / meet up with someone'. With vos: vos encontrás.",
+    family: ["encuentro", "encontronazo"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — encontrar (o>ue)",
+      rows: [["yo", "encuentro"], ["tú / vos", "encuentras / encontrás"], ["él, ella, usted", "encuentra"],
+             ["nosotros/as", "encontramos"], ["vosotros/as", "encontráis"], ["ellos/as, ustedes", "encuentran"]] },
+  });
+  add("jugar", {
+    word: "jugar", pos: "verbo irregular (de cambio vocálico u>ue, caso único), intransitivo/transitivo", gender: null, plural: null, pron: "/xuˈɣaɾ/",
+    definition: "To play (a game or sport). The only Spanish verb with a u>ue stem change.",
+    register: "neutral",
+    examples: [{ es: "Juego al fútbol los sábados.", en: "I play soccer on Saturdays." },
+               { es: "Los niños juegan en el parque.", en: "The children are playing in the park." }],
+    etymology: "From Latin iocari ('to jest, play'), from iocus ('joke').",
+    synonyms: ["divertirse", "recrearse"], antonyms: ["trabajar"],
+    dialect: "In Spain and much of Latin America: jugar A + sport (juego al tenis); the a is often dropped colloquially (juego tenis) especially in the Americas. In writing g becomes gu before e (jugué). With vos: vos jugás.",
+    family: ["juego", "jugador", "juguete", "jugada"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — jugar (u>ue, único)",
+      rows: [["yo", "juego"], ["tú / vos", "juegas / jugás"], ["él, ella, usted", "juega"],
+             ["nosotros/as", "jugamos"], ["vosotros/as", "jugáis"], ["ellos/as, ustedes", "juegan"]] },
+  });
+
+  /* ---------- e > i stem-changers (-ir only) ---------- */
+  add("pedir", {
+    word: "pedir", pos: "verbo irregular (de cambio vocálico e>i), transitivo", gender: null, plural: null, pron: "/peˈðiɾ/",
+    definition: "To ask for, request; to order (food/drink). Contrast with preguntar ('to ask a question').",
+    register: "neutral",
+    examples: [{ es: "Pido un café, por favor.", en: "I'll have a coffee, please." },
+               { es: "Te pido un favor.", en: "I'm asking you for a favor." }],
+    etymology: "From Latin petere ('to seek, request').",
+    synonyms: ["solicitar", "rogar", "encargar"], antonyms: ["ofrecer", "dar"],
+    dialect: "IMPORTANT: pedir = 'to ask FOR (something)'; preguntar = 'to ask (a question)'. An -ir e>i verb (also e>i elsewhere: pidió, pidiendo). With vos: vos pedís.",
+    family: ["pedido", "petición", "pedigüeño"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — pedir (e>i)",
+      rows: [["yo", "pido"], ["tú / vos", "pides / pedís"], ["él, ella, usted", "pide"],
+             ["nosotros/as", "pedimos"], ["vosotros/as", "pedís"], ["ellos/as, ustedes", "piden"]] },
+  });
+  add("servir", {
+    word: "servir", pos: "verbo irregular (de cambio vocálico e>i), transitivo/intransitivo", gender: null, plural: null, pron: "/seɾˈβiɾ/",
+    definition: "To serve; to be useful (servir para = to be good for). ¿En qué puedo servirle? = How may I help you?",
+    register: "neutral",
+    examples: [{ es: "Sirvo la cena a las ocho.", en: "I serve dinner at eight." },
+               { es: "Esto no sirve.", en: "This is no good / useless." }],
+    etymology: "From Latin servire ('to serve, be a slave to').",
+    synonyms: ["atender", "valer (the 'be useful' sense)"], antonyms: [],
+    dialect: "servir para + infinitive/noun = 'to be good for'. An -ir e>i verb. With vos: vos servís.",
+    family: ["servicio", "servidor", "sirviente", "servil"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — servir (e>i)",
+      rows: [["yo", "sirvo"], ["tú / vos", "sirves / servís"], ["él, ella, usted", "sirve"],
+             ["nosotros/as", "servimos"], ["vosotros/as", "servís"], ["ellos/as, ustedes", "sirven"]] },
+  });
+  add("repetir", {
+    word: "repetir", pos: "verbo irregular (de cambio vocálico e>i), transitivo/intransitivo", gender: null, plural: null, pron: "/re.peˈtiɾ/",
+    definition: "To repeat; to say or do again.",
+    register: "neutral",
+    examples: [{ es: "¿Puede repetir, por favor?", en: "Can you repeat, please?" },
+               { es: "Repito la palabra.", en: "I repeat the word." }],
+    etymology: "From Latin repetere ('to seek again, ask back').",
+    synonyms: ["reiterar", "insistir"], antonyms: [],
+    dialect: "An -ir e>i verb. Common classroom request: Repita, por favor. With vos: vos repetís.",
+    family: ["repetición", "repetido", "repetidor"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — repetir (e>i)",
+      rows: [["yo", "repito"], ["tú / vos", "repites / repetís"], ["él, ella, usted", "repite"],
+             ["nosotros/as", "repetimos"], ["vosotros/as", "repetís"], ["ellos/as, ustedes", "repiten"]] },
+  });
+
+  /* ---------- Irregular verbs (yo-go and others) ---------- */
+  add("ir", {
+    word: "ir", pos: "verbo irregular, intransitivo", gender: null, plural: null, pron: "/iɾ/",
+    definition: "To go. ir a + infinitive = to be going to (do) — the everyday future. ir + a + place = to go to.",
+    register: "neutral",
+    examples: [{ es: "Voy al mercado.", en: "I'm going to the market." },
+               { es: "Vamos a estudiar.", en: "We are going to study." }],
+    etymology: "A blend of three Latin verbs — ire, vadere and esse — which is why its forms look unrelated to the infinitive.",
+    synonyms: ["dirigirse", "acudir"], antonyms: ["venir", "quedarse"],
+    dialect: "Vamos also serves as 'let's go'. ir a + infinitive is the common informal future throughout the Spanish-speaking world. The vos form equals tú: vos vas.",
+    family: ["ida", "vaivén"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — ir (irregular)",
+      rows: [["yo", "voy"], ["tú / vos", "vas / vas"], ["él, ella, usted", "va"],
+             ["nosotros/as", "vamos"], ["vosotros/as", "vais"], ["ellos/as, ustedes", "van"]] },
+  });
+  add("hacer", {
+    word: "hacer", pos: "verbo irregular (yo -go), transitivo/intransitivo", gender: null, plural: null, pron: "/aˈseɾ/",
+    definition: "To do; to make. Also used for weather: hace frío/calor ('it's cold/hot').",
+    register: "neutral",
+    examples: [{ es: "Hago la tarea.", en: "I do the homework." },
+               { es: "Hace calor hoy.", en: "It's hot today." }],
+    etymology: "From Latin facere ('to do, make'); the initial f became silent h.",
+    synonyms: ["realizar", "elaborar", "fabricar"], antonyms: ["deshacer"],
+    dialect: "Irregular only in the yo form (hago); the rest is regular. Irregular participle: hecho. With vos: vos hacés.",
+    family: ["hecho", "hazaña", "quehacer", "rehacer"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — hacer (yo -go)",
+      rows: [["yo", "hago"], ["tú / vos", "haces / hacés"], ["él, ella, usted", "hace"],
+             ["nosotros/as", "hacemos"], ["vosotros/as", "hacéis"], ["ellos/as, ustedes", "hacen"]] },
+  });
+  add("poner", {
+    word: "poner", pos: "verbo irregular (yo -go), transitivo", gender: null, plural: null, pron: "/poˈneɾ/",
+    definition: "To put, to place; to turn on (a device). Reflexive ponerse = to put on (clothing); to become.",
+    register: "neutral",
+    examples: [{ es: "Pongo los libros en la mesa.", en: "I put the books on the table." },
+               { es: "Me pongo el abrigo.", en: "I put on my coat." }],
+    etymology: "From Latin ponere ('to place, set').",
+    synonyms: ["colocar", "situar"], antonyms: ["quitar", "sacar"],
+    dialect: "Irregular yo pongo. Irregular participle: puesto. Very productive: ponerse, componer, suponer, proponer. With vos: vos ponés.",
+    family: ["puesto", "posición", "componer", "suponer"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — poner (yo -go)",
+      rows: [["yo", "pongo"], ["tú / vos", "pones / ponés"], ["él, ella, usted", "pone"],
+             ["nosotros/as", "ponemos"], ["vosotros/as", "ponéis"], ["ellos/as, ustedes", "ponen"]] },
+  });
+  add("salir", {
+    word: "salir", pos: "verbo irregular (yo -go), intransitivo", gender: null, plural: null, pron: "/saˈliɾ/",
+    definition: "To leave, go out, exit; to turn out (a certain way). salir con = to date someone.",
+    register: "neutral",
+    examples: [{ es: "Salgo de casa a las ocho.", en: "I leave the house at eight." },
+               { es: "¿Salimos esta noche?", en: "Shall we go out tonight?" }],
+    etymology: "From Latin salire ('to leap, spring'), which shifted to 'to go out'.",
+    synonyms: ["irse", "marcharse", "partir"], antonyms: ["entrar", "llegar"],
+    dialect: "Irregular yo salgo. salir de + place = 'to leave (a place)'; salir con = 'to go out with / date'. With vos: vos salís.",
+    family: ["salida", "saliente", "sobresalir"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — salir (yo -go)",
+      rows: [["yo", "salgo"], ["tú / vos", "sales / salís"], ["él, ella, usted", "sale"],
+             ["nosotros/as", "salimos"], ["vosotros/as", "salís"], ["ellos/as, ustedes", "salen"]] },
+  });
+  add("traer", {
+    word: "traer", pos: "verbo irregular (yo -igo), transitivo", gender: null, plural: null, pron: "/tɾaˈeɾ/",
+    definition: "To bring (toward the speaker). Contrast with llevar ('to take/carry away').",
+    register: "neutral",
+    examples: [{ es: "Traigo un regalo para ti.", en: "I'm bringing a gift for you." },
+               { es: "¿Traes el pasaporte?", en: "Are you bringing your passport?" }],
+    etymology: "From Latin trahere ('to draw, drag').",
+    synonyms: ["aportar", "acarrear"], antonyms: ["llevar"],
+    dialect: "Irregular yo traigo (an -igo verb, like caer→caigo, oír→oigo). traer = motion toward the speaker; llevar = away from. With vos: vos traés.",
+    family: ["traído", "traje (irr. preterite)", "atraer", "contraer"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — traer (yo -igo)",
+      rows: [["yo", "traigo"], ["tú / vos", "traes / traés"], ["él, ella, usted", "trae"],
+             ["nosotros/as", "traemos"], ["vosotros/as", "traéis"], ["ellos/as, ustedes", "traen"]] },
+  });
+  add("venir", {
+    word: "venir", pos: "verbo irregular (yo -go + e>ie), intransitivo", gender: null, plural: null, pron: "/beˈniɾ/",
+    definition: "To come (toward the speaker). Combines an irregular yo (vengo) with an e>ie stem change.",
+    register: "neutral",
+    examples: [{ es: "Vengo de la oficina.", en: "I'm coming from the office." },
+               { es: "¿Vienes a la fiesta?", en: "Are you coming to the party?" }],
+    etymology: "From Latin venire ('to come').",
+    synonyms: ["llegar", "acudir", "presentarse"], antonyms: ["ir", "irse"],
+    dialect: "Double irregular: yo vengo (-go) plus e>ie (vienes, viene, vienen). With vos the stem does NOT diphthongize: vos venís.",
+    family: ["venida", "bienvenido", "provenir", "convenir"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — venir (yo -go, e>ie)",
+      rows: [["yo", "vengo"], ["tú / vos", "vienes / venís"], ["él, ella, usted", "viene"],
+             ["nosotros/as", "venimos"], ["vosotros/as", "venís"], ["ellos/as, ustedes", "vienen"]] },
+  });
+  add("decir", {
+    word: "decir", pos: "verbo irregular (yo -go + e>i), transitivo", gender: null, plural: null, pron: "/deˈsiɾ/",
+    definition: "To say, to tell. Combines an irregular yo (digo) with an e>i stem change.",
+    register: "neutral",
+    examples: [{ es: "Digo la verdad.", en: "I tell the truth." },
+               { es: "¿Qué dices?", en: "What are you saying?" }],
+    etymology: "From Latin dicere ('to say').",
+    synonyms: ["afirmar", "contar", "expresar"], antonyms: ["callar"],
+    dialect: "Double irregular: yo digo (-go) plus e>i (dices, dice, dicen). Irregular participle: dicho. With vos: vos decís.",
+    family: ["dicho", "decir (noun)", "bendecir", "contradecir"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — decir (yo -go, e>i)",
+      rows: [["yo", "digo"], ["tú / vos", "dices / decís"], ["él, ella, usted", "dice"],
+             ["nosotros/as", "decimos"], ["vosotros/as", "decís"], ["ellos/as, ustedes", "dicen"]] },
+  });
+  add("oir", {
+    word: "oír", pos: "verbo irregular (yo -igo), transitivo/intransitivo", gender: null, plural: null, pron: "/oˈiɾ/",
+    definition: "To hear (perceive sound). Contrast with escuchar ('to listen to' — deliberate attention).",
+    register: "neutral",
+    examples: [{ es: "No oigo bien.", en: "I can't hear well." },
+               { es: "¿Oyes ese ruido?", en: "Do you hear that noise?" }],
+    etymology: "From Latin audire ('to hear').",
+    synonyms: ["escuchar (deliberate)", "percibir"], antonyms: [],
+    dialect: "Irregular yo oigo; a y appears in oyes, oye, oyen. oír = passive 'hear'; escuchar = active 'listen'. With vos: vos oís.",
+    family: ["oído", "oyente", "audición"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — oír (yo -igo)",
+      rows: [["yo", "oigo"], ["tú / vos", "oyes / oís"], ["él, ella, usted", "oye"],
+             ["nosotros/as", "oímos"], ["vosotros/as", "oís"], ["ellos/as, ustedes", "oyen"]] },
+  });
+  add("ver", {
+    word: "ver", pos: "verbo irregular, transitivo/intransitivo", gender: null, plural: null, pron: "/beɾ/",
+    definition: "To see; to watch (TV, a film). Irregular only in the yo form (veo).",
+    register: "neutral",
+    examples: [{ es: "Veo la televisión por la noche.", en: "I watch television at night." },
+               { es: "No veo nada.", en: "I can't see anything." }],
+    etymology: "From Latin videre ('to see').",
+    synonyms: ["mirar", "observar", "contemplar"], antonyms: [],
+    dialect: "Irregular yo veo; the rest is regular for an -er verb. Irregular participle: visto. With vos: vos ves.",
+    family: ["visto", "vista", "visión", "prever"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — ver (irregular)",
+      rows: [["yo", "veo"], ["tú / vos", "ves / ves"], ["él, ella, usted", "ve"],
+             ["nosotros/as", "vemos"], ["vosotros/as", "veis"], ["ellos/as, ustedes", "ven"]] },
+  });
+  add("dar", {
+    word: "dar", pos: "verbo irregular, transitivo", gender: null, plural: null, pron: "/daɾ/",
+    definition: "To give. Also in many set phrases: dar un paseo ('take a walk'), dar las gracias ('give thanks').",
+    register: "neutral",
+    examples: [{ es: "Doy un regalo a mi madre.", en: "I give a gift to my mother." },
+               { es: "Damos un paseo.", en: "We take a walk." }],
+    etymology: "From Latin dare ('to give').",
+    synonyms: ["entregar", "otorgar", "regalar"], antonyms: ["quitar", "recibir"],
+    dialect: "Irregular yo doy (like voy, soy, estoy); the rest follows the -ar pattern. With vos the form equals tú: vos das.",
+    family: ["dado", "dádiva", "dato"], lessons: ["a1-09"],
+    conjugation: { label: "Presente de indicativo — dar (irregular)",
+      rows: [["yo", "doy"], ["tú / vos", "das / das"], ["él, ella, usted", "da"],
+             ["nosotros/as", "damos"], ["vosotros/as", "dais"], ["ellos/as, ustedes", "dan"]] },
+  });
+
+  document.dispatchEvent(new Event("sp-content-ready"));
+})();

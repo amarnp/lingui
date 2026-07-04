@@ -1,0 +1,12 @@
+{
+  "name": "curso-de-espanol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A personal, source-grounded Spanish course (A1 → C2) as a static web app, with an optional zero-dependency Node server that persists progress to a local file.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

@@ -2,12 +2,13 @@
 
 A structured, academic, source-grounded Spanish course. **Latin American Spanish** is
 the main track; **European (Peninsular) Spanish** is marked throughout as a comparison
-track. This build ships the **complete framework** plus **fully-authored A1 lessons 1–3**,
-with a roadmap and architecture ready to grow to the full 20-lesson A1 course and on
-through A2, B1, B2, C1, C2.
+track. This build ships the **complete framework** plus the **complete, fully-authored
+20-lesson A1 course (lessons 1–20)**, with an architecture ready to grow on through A2, B1,
+B2, C1, C2.
 
-The whole thing is a **single static web app** — no build step, no backend, no database.
-Open it in a browser and it runs.
+The whole thing is a **single-page app with no build step and no database** — just static
+content files plus a tiny zero-dependency Node server that serves them and saves your progress
+to a file on disk. Run `node server.js` and open the printed URL.
 
 ---
 
@@ -17,9 +18,9 @@ Open it in a browser and it runs.
 The entry point. (`index.html` is a tiny redirect to it, so hosting at a domain root works
 with zero configuration.) Everything works immediately, with no build step:
 
-- **Dashboard** with progress, **lesson list** (3 available + the full 20-lesson A1 roadmap),
+- **Dashboard** with progress, **lesson list** (all 20 A1 lessons available),
   **lesson pages**, **vocabulary index**, **dictionary "further-reading" pages**,
-  **exercises page**, **exercise history**, **search**, and a **sources** page.
+  **exercises page**, **search**, and a **sources** page.
 - **Reusable embedded widgets:** audio button, pronunciation record-and-compare,
   vocabulary links, grammar notes, cultural notes, **Latin-American vs. European
   variant notes**, exercise blocks with self-check, and summary boxes.
@@ -29,8 +30,9 @@ with zero configuration.) Everything works immediately, with no build step:
   multiple attempts (MediaRecorder + IndexedDB).
 - **Exercises:** translation (both directions), multiple-choice grammar,
   fill-in / conjugation drills, and flashcard vocabulary recall — all self-checking.
-- **Persistence:** attempts, scores, timestamps and progress are saved locally
-  (localStorage) and exportable to JSON; recordings live in IndexedDB.
+- **Persistence:** your latest answer per exercise, completed lessons, notes and settings are
+  saved by the server to `data/progress.json` on disk (loaded on start, saved on change) and are
+  exportable/importable as JSON.
 - **Light / dark theme** toggle in the header, on a teal academic accent. The UI reads in
   English; Spanish is phased into lesson titles as you advance.
 
@@ -41,20 +43,30 @@ with zero configuration.) Everything works immediately, with no build step:
 
 ## How to run
 
-Just open `index.dc.html` in a modern browser (Chrome/Edge/Safari/Firefox). For
-microphone recording, the page must be served over `localhost` or `https` — e.g.:
+The app **must be run through its server** — it saves progress to a file on disk, so opening
+the files directly (`file://`) is not supported. Run the tiny built-in Node server (zero
+dependencies) and open the printed URL:
 
 ```bash
-npx serve .        # then open the printed URL
+node server.js        # or: npm start   →   http://localhost:8137/
 ```
 
-## How to host (public, static)
+Your progress (lessons completed, your latest answer for each exercise, notes, settings) is
+persisted to **`data/progress.json`** on disk — loaded on start (your last answers are restored
+in each lesson) and saved automatically on every change. If the app is opened without the server
+running, it shows a short "run the server" screen instead of loading. Serving over `localhost`
+also enables microphone recording (pronunciation practice), which browsers gate to
+`localhost`/`https`.
 
-Any static host with HTTPS works — Cloudflare Pages, Netlify, GitHub Pages, Vercel.
-Deploy the repository root as-is; the `index.html` redirect makes the site root open the
-app automatically. HTTPS is required for the microphone (pronunciation practice).
+## How to host
 
-Keep `index.dc.html`, `support.js`, and the `content/` folder together — that trio is the
+Because progress is saved through the server's `/api/state` endpoint, the app needs a **Node
+runtime** to run — a pure static/CDN host (Cloudflare Pages, GitHub Pages, plain S3) is not
+enough on its own. Deploy on any host that can run `node server.js` (a small VM/container, Fly.io,
+Render, Railway, etc.), ideally behind HTTPS (required for the microphone). Set `PORT`/`HOST` via
+environment variables as needed.
+
+Keep `index.dc.html`, `support.js`, `server.js`, and the `content/` folder together — that is the
 whole app.
 
 ---
@@ -78,12 +90,14 @@ step-by-step to add a lesson) lives in `CLAUDE.md`.
 
 **1. Technical approach.** A single-file browser app (the entry point is a Design
 Component, `index.dc.html`, React under the hood) plus `support.js` (the self-contained
-runtime) and `content/*.js`. Runs with no backend; deploys as static files.
+runtime) and `content/*.js`, served by a tiny zero-dependency Node server (`server.js`) that
+also persists learner progress to a JSON file on disk.
 
 **2. Assumptions.**
-- *"Local web app with filesystem persistence, no database"* → in a browser-only app the
-  faithful equivalent is **localStorage + IndexedDB** (data stays on your machine, never on
-  a server, and exports to JSON).
+- *"Local web app with filesystem persistence, no database"* → taken literally: progress is
+  written to a **file on disk** (`data/progress.json`) by `server.js` via a small `/api/state`
+  endpoint — no database, and the data stays on your machine. (An earlier browser-only
+  localStorage design was replaced by this file-backed, server-required approach.)
 - *"Google/third-party pronunciation widget"* → none is reliably embeddable for arbitrary
   text without an API key/backend, so we use the **Web Speech API** (Latin American voice
   preferred) and leave a clean hook for real audio files in a `media/` folder.
@@ -102,8 +116,8 @@ foundations to late-A1 competence — pronunciation & alphabet → nouns/gender/
 → pronouns & regular present (+ ser) → ser/estar → adjectives → tener/hay/possession →
 numbers/time → dates/weather → irregular & stem-changing verbs → reflexives & routine →
 gustar → family → food → city/directions → home → clothing/shopping → questions & negation
-→ near future (ir a) → recent past (pretérito perfecto) → survival Spanish. Lessons 1–3 are
-fully authored; 4–20 are the roadmap. Each lesson has: title + CEFR level, objectives,
+→ near future (ir a) → recent past (pretérito perfecto) → survival Spanish. All 20 lessons
+are fully authored. Each lesson has: title + CEFR level, objectives,
 grammar, pronunciation, core vocabulary, examples, cultural notes, variant notes,
 supplementary vocabulary, exercises with self-check, a quick-revision summary, and a
 dictionary "further reading" entry for every word.
@@ -122,11 +136,15 @@ DPD); DELE/SIELE for skill calibration; IPA for transcriptions. Full list on the
 ├─ index.html          # tiny redirect → index.dc.html (clean site root for hosting)
 ├─ index.dc.html       # the live app (open / edit this)
 ├─ support.js          # the runtime — KEEP; the app won't run without it
+├─ server.js           # optional zero-dep Node server: serves the app + saves progress to a file
+├─ package.json        # `npm start` → node server.js (no dependencies)
 ├─ content/            # lesson & dictionary content (data, not code)
 │  ├─ curriculum.js    #   meta · 20-lesson roadmap · sources
-│  ├─ lessons.js       #   full A1 lessons 1–3 (block content)
+│  ├─ lessons.js       #   full A1 lessons 1–20 (block content)
 │  ├─ vocab.js         #   dictionary entries (lessons 1–2)
-│  └─ vocab-l3.js      #   dictionary entries (lesson 3: pronouns & verbs)
+│  ├─ vocab-l3.js      #   dictionary entries (lesson 3: pronouns & verbs)
+│  └─ vocab-l04.js … vocab-l20.js  # dictionary entries, one file per lesson 4–20
+├─ data/               # created by server.js — your progress.json (gitignored, per-machine)
 ├─ CLAUDE.md           # project memory + full content-authoring recipe
 └─ README.md           # this file
 ```

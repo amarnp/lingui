@@ -4,9 +4,10 @@ This file loads automatically in every chat for this project. Read it first, the
 `README.md` and `content/curriculum.js` to confirm current status before doing work.
 
 ## What this is
-A personal, academic, source-grounded Spanish course (CEFR A1 → C2), shipped as a single
-static web app — no build step, no backend, no database. The entry point is
-**`index.dc.html`** (a Design Component — React under the hood) + **`support.js`** (the
+A personal, academic, source-grounded Spanish course (CEFR A1 → C2) — no build step, no
+database. Static content files served by a tiny zero-dep Node server (`server.js`) that also
+persists progress to a file on disk; the app is server-only (run `node server.js`, no `file://`).
+The entry point is **`index.dc.html`** (a Design Component — React under the hood) + **`support.js`** (the
 self-contained runtime) + **`content/*.js`** (the lesson/dictionary data). `index.html` is
 a tiny redirect to `index.dc.html` so a hosted site root opens the app automatically.
 
@@ -25,9 +26,24 @@ the DC app is the single source of truth.)
 - **Audio:** browser Web Speech API (prefer a Latin American Spanish voice). Every audio
   control should also accept a real audio-file path (future `media/` folder). No paid /
   third-party pronunciation widget (none embeds reliably without a backend).
-- **Persistence:** browser-local — localStorage for attempts/scores/progress/settings and
-  **notes** (`sp:notes`), IndexedDB for recordings. Exportable to JSON (export/import covers
-  `sp:attempts`/`sp:completed`/`sp:settings`/`sp:notes`). Keep learner data SEPARATE from content.
+- **Persistence: server-only (no localStorage, no `file://`).** The app MUST be served by
+  `server.js` (zero-dep Node, `npm start`); progress lives in `data/progress.json` on disk. Four
+  keys — `sp:attempts`/`sp:completed`/`sp:settings`/`sp:notes` — are `GET`/`PUT`-ed via `/api/state`.
+  The `LS` object (bottom of the logic file) is an in-memory cache: `hydrate()` loads it from the
+  server on boot (the app renders only after this resolves — `state.hydrated`), reads are synchronous
+  against the cache, `set()` debounced-pushes the whole state back. If the API is unreachable
+  (opened via `file://`, or served without `server.js`), `hydrate()` rejects and the app shows a
+  "run the server" screen (`state.storageError`); a failed save fires a one-off `LS.onError` toast.
+  Still exportable/importable to JSON (About page). Keep learner data SEPARATE from content. `data/`
+  is gitignored. (This deliberately replaced the earlier browser-local/localStorage design.)
+- **Attempts = latest-only, per exercise.** `sp:attempts` is an OBJECT keyed by `exId` holding the
+  learner's most recent attempt for each exercise (score, total, timestamp, and `answers[]` =
+  `{q,your,correct,ok}` per item) — not an append log. `saveAttempt` overwrites the entry;
+  `attemptsMap()` reads it (ignoring any legacy array). On revisiting a lesson, `ExerciseRunner` /
+  `Flashcards` pre-load from `props.saved` and render already-checked. (There is NO History page.)
+- **Auto-completion:** a lesson is auto-marked complete once every one of its exercises has a
+  passing attempt (score ≥ 60%); `saveAttempt` → `maybeAutoComplete`. Manual toggle still works and
+  is respected (a manually un-marked lesson won't silently re-complete that session).
 - **Visual:** teal academic accent. Locked to the **Modern academic** look (Source Sans 3
   headings/body, IBM Plex Mono labels). Two modes via a **Light/Dark toggle in the header**
   (`THEMES.light` / `THEMES.dark`; the old `scholarly` & `humanist` themes were removed).
@@ -176,16 +192,19 @@ the progressive helper automatically (don't hardcode title display).
 
 ## Status
 - DONE: framework + all pages (dashboard, lessons, lesson, vocab index, dictionary,
-  exercises, history, search, sources, about) + light/dark theme + persistence + record-compare.
-- DONE: A1 lessons **1, 2, 3** fully authored (with dictionary entries, exercises).
-- PENDING: A1 lessons **4–20** (currently `status: "planned"` in the roadmap).
+  exercises, search, sources, about) + light/dark theme + persistence + record-compare.
+- DONE: **all 20 A1 lessons (1–20)** fully authored — blocks, dictionary entries (one
+  `content/vocab-lNN.js` per lesson, `vocab-l04.js`…`vocab-l20.js`, each registered in the
+  `index.dc.html` helmet), exercises and summaries. All roadmap entries are `status: "available"`.
+  456 dictionary entries total; every `[[slug]]`/vocabtable/vocabIndex reference resolves.
 
 ## Next task (when asked to continue)
 The user authors content by asking; **follow the "Authoring content" recipe above** for any
-new lesson or level. Suggested A1 order next: lessons 4–6 (ser/estar + nationalities/
-professions · adjectives & agreement · tener/hay/possession), then 7–20. For a NEW level
-(A2+), add roadmap entries with `level:"A2"` and continue the global `order` counter (21+);
-the dashboard, lists, search, dictionary and progressive titles all flow automatically.
+new lesson or level. A1 is complete — the next step is **A2**: add roadmap entries with
+`level:"A2"` and continue the global `order` counter at 21+ (the dashboard, lists, search,
+dictionary and progressive titles all flow automatically), then author each A2 lesson with a
+new `content/vocab-lNN.js` registered in the `index.dc.html` helmet. Always finish by fully
+reloading and verifying a clean render.
 Always finish by reloading fully and verifying a clean render of the new content.
 
 ## Gotchas learned

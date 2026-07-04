@@ -16,3 +16,6 @@ Thumbs.db
 # Env
 .env
 .env.*
+
+# Learner progress saved by server.js (local, per-machine)
+data/

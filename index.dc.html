@@ -26,6 +26,23 @@
 <script src="content/curriculum.js"></script>
 <script src="content/vocab.js"></script>
 <script src="content/vocab-l3.js"></script>
+<script src="content/vocab-l04.js"></script>
+<script src="content/vocab-l05.js"></script>
+<script src="content/vocab-l06.js"></script>
+<script src="content/vocab-l07.js"></script>
+<script src="content/vocab-l08.js"></script>
+<script src="content/vocab-l09.js"></script>
+<script src="content/vocab-l10.js"></script>
+<script src="content/vocab-l11.js"></script>
+<script src="content/vocab-l12.js"></script>
+<script src="content/vocab-l13.js"></script>
+<script src="content/vocab-l14.js"></script>
+<script src="content/vocab-l15.js"></script>
+<script src="content/vocab-l16.js"></script>
+<script src="content/vocab-l17.js"></script>
+<script src="content/vocab-l18.js"></script>
+<script src="content/vocab-l19.js"></script>
+<script src="content/vocab-l20.js"></script>
 <script src="content/lessons.js"></script>
 </helmet>
 <div>{{ app }}</div>
@@ -47,6 +64,10 @@ class Component extends DCLogic {
     }
     this._onHash=()=>{ this.setState({route:this.parseHash()}); if(!this._restore){ try{window.scrollTo(0,0);}catch(e){} } };
     window.addEventListener('hashchange', this._onHash);
+    // Progress storage is server-only: load state from server.js before showing the app.
+    LS.onError=()=>{ this.setState({toast:'⚠ Could not save — is the server running?'}); clearTimeout(this._toastT); this._toastT=setTimeout(()=>this.setState({toast:null}),4000); };
+    LS.hydrate().then(()=>{ const s=this.loadSettings(); try{ document.body.style.background=(THEMES[s.mode==='dark'?'dark':'light']||THEMES.light).bg; }catch(e){} this.setState({hydrated:true, theme:s.mode==='dark'?'dark':'light'}); })
+                .catch(()=>{ this.setState({storageError:true}); });
   }
   componentWillUnmount(){ window.removeEventListener('hashchange', this._onHash); }
   componentDidUpdate(){
@@ -88,11 +109,25 @@ class Component extends DCLogic {
   nav(path){ location.hash = path; }
   setTheme(th){ const s=this.loadSettings(); s.mode=th; LS.set('sp:settings',s); this.setState({theme:th}); try{ document.body.style.background=(THEMES[th]||THEMES.light).bg; }catch(e){} }
 
+  /* Latest attempt per exercise, keyed by exId (older array data, if any, is ignored). */
+  attemptsMap(){ const m=LS.get('sp:attempts',{}); return (m && !Array.isArray(m) && typeof m==='object')?m:{}; }
   saveAttempt(rec){
-    const a=LS.get('sp:attempts',[]); rec.id='at_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); rec.timestamp=Date.now();
-    a.push(rec); if(a.length>800) a.splice(0,a.length-800); LS.set('sp:attempts',a);
+    const m=this.attemptsMap(); rec.timestamp=Date.now(); m[rec.exId]=rec; LS.set('sp:attempts',m);
+    if(rec.lessonId) this.maybeAutoComplete(rec.lessonId);
   }
-  toggleComplete(id){ const c=new Set(LS.get('sp:completed',[])); if(c.has(id))c.delete(id); else c.add(id); LS.set('sp:completed',[...c]); this.forceUpdate(); }
+  toggleComplete(id){ const c=new Set(LS.get('sp:completed',[])); if(c.has(id)){c.delete(id); this._unmarked=this._unmarked||{}; this._unmarked[id]=true;} else {c.add(id); if(this._unmarked)delete this._unmarked[id];} LS.set('sp:completed',[...c]); this.forceUpdate(); }
+  /* Auto-mark a lesson complete once every one of its exercises has a passing attempt (best ≥ 60%).
+     Skips lessons the learner has manually un-marked this session, and never un-completes. */
+  maybeAutoComplete(id){
+    const C=window.SP_CONTENT; const L=C&&C.lessons&&C.lessons[id]; if(!L||!(L.exercises||[]).length) return;
+    const completed=new Set(LS.get('sp:completed',[])); if(completed.has(id)) return;
+    if(this._unmarked && this._unmarked[id]) return;
+    const PASS=0.6; const m=this.attemptsMap();
+    const allPassed=L.exercises.every(ex=>{ const a=m[ex.id]; return a && a.total ? (a.score/a.total)>=PASS : false; });
+    if(allPassed){ completed.add(id); LS.set('sp:completed',[...completed]);
+      this.setState({toast:'✓ Lesson complete — '+lessonShort(L.order,L.title,L.gloss)});
+      clearTimeout(this._toastT); this._toastT=setTimeout(()=>this.setState({toast:null}),3200); }
+  }
 
   currentLevel(){
     const C=window.SP_CONTENT; if(!C||!C.lessons) return 'A1';
@@ -134,7 +169,16 @@ class Component extends DCLogic {
   renderApp(){
     const t=THEMES[this.state.theme]||THEMES.light;
     const nav=(p)=>this.nav(p);
-    if(!this.state.ready){
+    if(this.state.storageError){
+      return h('div',{style:{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:t.bg,color:t.ink,fontFamily:t.body,padding:'24px'}},
+        h('div',{style:{textAlign:'center',maxWidth:'44ch'}},
+          h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'24px',marginBottom:'12px'}},'This course needs its server'),
+          h('p',{style:{color:t.muted,fontSize:'16px',lineHeight:1.6}},'Progress is saved to a file on disk, so the app must be run through its server rather than opened directly. From the project folder, run:'),
+          h('pre',{style:{display:'inline-block',textAlign:'left',fontFamily:t.mono,fontSize:'14px',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'12px 16px',margin:'8px 0 14px'}},'node server.js'),
+          h('p',{style:{color:t.muted,fontSize:'15px'}},'then open ',h('b',{style:{color:t.accent}},'http://localhost:8137/'),' in your browser.'),
+          h('button',{onClick:()=>location.reload(),style:{marginTop:'18px',cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'9px 18px',borderRadius:t.radius,border:'1px solid '+t.accent,background:t.accent,color:t.onAccent}},'Retry')));
+    }
+    if(!this.state.ready || !this.state.hydrated){
       return h('div',{style:{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:t.bg,color:t.muted,fontFamily:t.body}},
         h('div',{style:{textAlign:'center'}},
           h('div',{style:{fontFamily:t.mono,fontSize:'12px',letterSpacing:'.18em',textTransform:'uppercase',animation:'sp-rec 1.4s infinite'}},'Loading the course…')));
@@ -143,18 +187,20 @@ class Component extends DCLogic {
       this.header(t,nav),
       h('main',{key:this.state.route.name+(this.state.route.param||''),style:{maxWidth:'1080px',margin:'0 auto',padding:'0 28px 96px'}},
         this.safePage(t,nav)),
-      this.footer(t,nav));
+      this.footer(t,nav),
+      this.state.toast?h('div',{style:{position:'fixed',left:'50%',bottom:'26px',transform:'translateX(-50%)',zIndex:200,
+        background:t.accent,color:t.onAccent,fontFamily:t.head,fontWeight:700,fontSize:'15px',padding:'12px 22px',
+        borderRadius:'24px',boxShadow:'0 6px 24px rgba(0,0,0,.22)'}},this.state.toast):null);
   }
 
   header(t,nav){
     const route=this.state.route;
-    const items=[['dashboard','Home'],['lessons','Lessons'],['vocab','Vocabulary'],['exercises','Exercises'],['notebook','Notebook'],['history','History'],['sources','Sources']];
+    const items=[['dashboard','Home'],['lessons','Lessons'],['vocab','Vocabulary'],['exercises','Exercises'],['notebook','Notebook'],['sources','Sources']];
     const active=(n)=> route.name===n || (n==='lessons'&&route.name==='lesson') || (n==='vocab'&&route.name==='vocab');
     return h('header',{style:{position:'sticky',top:0,zIndex:50,background:t.panel,borderBottom:'1px solid '+t.line,boxShadow:'0 1px 0 rgba(0,0,0,.02)'}},
       h('div',{style:{maxWidth:'1080px',margin:'0 auto',padding:'0 28px',display:'flex',alignItems:'center',gap:'18px',height:'62px'}},
         h('a',{href:'#/dashboard',onClick:(e)=>{e.preventDefault();nav('/dashboard');},style:{display:'flex',alignItems:'baseline',gap:'10px',textDecoration:'none',color:t.ink,cursor:'pointer'}},
-          h('span',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',letterSpacing:t.titleSpacing}},'Curso de Español'),
-          h('span',{title:this.levelHint(),style:{fontFamily:t.mono,fontSize:'10px',color:t.onAccent,background:t.accent,padding:'2px 6px',borderRadius:'3px',letterSpacing:'.08em'}},this.currentLevel())),
+          h('span',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',letterSpacing:t.titleSpacing}},'Curso de Español')),
         h('nav',{style:{display:'flex',gap:'2px',marginLeft:'6px',flexWrap:'wrap'}},
           items.map(([n,label])=>h('a',{key:n,href:'#/'+n,onClick:(e)=>{e.preventDefault();nav('/'+n);},
             style:{textDecoration:'none',cursor:'pointer',fontFamily:t.head,fontSize:'14.5px',fontWeight:active(n)?700:500,
@@ -205,7 +251,6 @@ class Component extends DCLogic {
       case 'vocab': return r.param? this.pageVocabEntry(t,nav,r.param): this.pageVocabIndex(t,nav);
       case 'exercises': return this.pageExercises(t,nav);
       case 'notebook': return this.pageNotebook(t,nav);
-      case 'history': return this.pageHistory(t,nav);
       case 'search': return this.pageSearch(t,nav,r.query||this.state.q);
       case 'sources': return this.pageSources(t,nav);
       case 'about': return this.pageAbout(t,nav);
@@ -224,9 +269,6 @@ class Component extends DCLogic {
   pageDashboard(t,nav){
     const C=window.SP_CONTENT; const st=this.stats();
     const nextLesson = st.avail.find(r=>!st.completed.includes(r.id)) || st.avail[st.avail.length-1];
-    const stat=(big,label)=>h('div',{style:{flex:'1 1 0',minWidth:'120px',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'18px 20px'}},
-      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'30px',color:t.accent,lineHeight:1}},big),
-      h('div',{style:{fontSize:'13px',color:t.muted,marginTop:'7px'}},label));
     return h('div',null,
       h('div',{style:{padding:'52px 0 30px'}},
         h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.2em',textTransform:'uppercase',color:t.accent,marginBottom:'14px'}},'Personal Spanish program'),
@@ -235,11 +277,6 @@ class Component extends DCLogic {
         h('div',{style:{display:'flex',gap:'12px',marginTop:'26px',flexWrap:'wrap'}},
           this.btn(t,'primary','Continue: '+lessonShort(nextLesson.order,nextLesson.title,nextLesson.gloss)+' →',()=>nav('/lesson/'+nextLesson.id)),
           this.btn(t,'ghost','See all lessons',()=>nav('/lessons')))),
-      h('div',{style:{display:'flex',gap:'14px',flexWrap:'wrap',marginBottom:'40px'}},
-        stat(st.completed.length+' / '+st.avail.length,'lessons completed'),
-        stat(st.attempts.length,'exercises done'),
-        stat(st.avg==null?'—':st.avg+'%','average score'),
-        stat(st.totalVocab,'words in the dictionary')),
       h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'15px',textTransform:'uppercase',letterSpacing:'.12em',color:t.muted,margin:'0 0 16px'}},'Your path'),
       this.levelTrack(t,nav),
       h('div',{style:{height:'34px'}}),
@@ -249,14 +286,19 @@ class Component extends DCLogic {
   }
 
   levelTrack(t,nav){
-    const C=window.SP_CONTENT;
+    const C=window.SP_CONTENT; const completed=new Set(LS.get('sp:completed',[]));
+    // A level's lessons come from the roadmap; available lessons carry `level`, and future planned
+    // entries set `level` in the roadmap (see the "adding a level" recipe).
+    const levelOf=r=>(C.lessons[r.id]&&C.lessons[r.id].level)||r.level;
     return h('div',{style:{display:'flex',gap:'10px',flexWrap:'wrap'}},
       C.meta.levels.map(lv=>{
-        const active=lv==='A1';
+        const inLevel=(C.roadmap||[]).filter(r=>levelOf(r)===lv);
+        const total=inLevel.length; const done=inLevel.filter(r=>completed.has(r.id)).length;
+        const active=lv===C.meta.activeLevel;
         return h('div',{key:lv,style:{flex:'1 1 0',minWidth:'130px',background:active?t.accent:t.panel,color:active?t.onAccent:t.muted,
           border:'1px solid '+(active?t.accent:t.line),borderRadius:t.radius,padding:'16px 18px'}},
           h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'22px'}},lv),
-          h('div',{style:{fontSize:'12.5px',marginTop:'4px',opacity:active?.92:1}},active?'In progress · 3 of 20 lessons':'Coming soon'));
+          h('div',{style:{fontSize:'12.5px',marginTop:'4px',opacity:active?.92:1}},total?(done+' of '+total+' lessons completed'):'Coming soon'));
       }));
   }
 
@@ -279,7 +321,7 @@ class Component extends DCLogic {
   pageLessons(t,nav){
     const C=window.SP_CONTENT; const completed=LS.get('sp:completed',[]);
     return h('div',null,
-      this.pageTitle(t,'Level A1 · beginner stage','The lessons','The full A1 sequence — twenty lessons from absolute beginner to late-A1 competence. Lessons 1–3 are fully authored; the rest form the roadmap and will be filled in next.'),
+      this.pageTitle(t,'Level A1 · beginner stage','The lessons','The full A1 sequence — twenty lessons from absolute beginner to late-A1 competence, all fully authored.'),
       h('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
         C.roadmap.map(r=>{
           const avail=r.status==='available'; const done=completed.includes(r.id);
@@ -304,7 +346,7 @@ class Component extends DCLogic {
   pageLesson(t,nav,id){
     const C=window.SP_CONTENT; const L=C.lessons[id];
     if(!L) return this.notFound(t,nav,"That lesson isn't available yet.");
-    const completed=LS.get('sp:completed',[]); const done=completed.includes(id);
+    const completed=LS.get('sp:completed',[]); const done=completed.includes(id); const amap=this.attemptsMap();
     const tp=lessonTitles(L.order,L.title,L.gloss);
     const idx=C.roadmap.findIndex(r=>r.id===id);
     const prev=idx>0?C.roadmap[idx-1]:null; const next=idx<C.roadmap.length-1?C.roadmap[idx+1]:null;
@@ -325,8 +367,8 @@ class Component extends DCLogic {
       // exercises
       h('div',{style:{marginTop:'42px'}},
         h('h2',{id:'ejercicios',style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'26px',borderBottom:'2px solid '+t.accent,paddingBottom:'8px',display:'inline-block'}},'Exercises'),
-        h('p',{style:{color:t.muted,fontSize:'15px',marginTop:'8px'}},'Translation, grammar, conjugation and vocabulary recall. Your attempts are saved automatically — review them under History.'),
-        (L.exercises||[]).map(ex=>h(ExerciseRunner,{key:ex.id,ex:ex,lessonId:id,t:t,onSave:(rec)=>this.saveAttempt(rec)}))),
+        h('p',{style:{color:t.muted,fontSize:'15px',marginTop:'8px'}},'Translation, grammar, conjugation and vocabulary recall. Your latest answers are saved and restored when you return to this lesson.'),
+        (L.exercises||[]).map(ex=>h(ExerciseRunner,{key:ex.id,ex:ex,lessonId:id,t:t,saved:amap[ex.id]||null,onSave:(rec)=>this.saveAttempt(rec)}))),
       // summary
       this.summaryBox(t,L),
       // further reading
@@ -558,41 +600,16 @@ class Component extends DCLogic {
 
   /* ===================== EXERCISES ===================== */
   pageExercises(t,nav){
-    const C=window.SP_CONTENT; const attempts=LS.get('sp:attempts',[]);
+    const C=window.SP_CONTENT; const amap=this.attemptsMap();
     const avail=C.roadmap.filter(r=>r.status==='available'&&C.lessons[r.id]);
     return h('div',null,
-      this.pageTitle(t,'Practice','Exercises','All exercises across the available lessons. Do them here or inside each lesson — every attempt is saved to your history with a timestamp and score.'),
+      this.pageTitle(t,'Practice','Exercises','All exercises across the available lessons. Do them here or inside each lesson — your latest answers are saved and restored automatically.'),
       avail.map(r=>{const L=C.lessons[r.id];
         return h('div',{key:r.id,style:{marginBottom:'30px'}},
           h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:'10px'}},
             h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',margin:0}},'Lesson '+String(L.order).padStart(2,'0')+' · '+lessonShort(L.order,L.title,L.gloss)),
             h('a',{href:'#/lesson/'+r.id,onClick:(e)=>{e.preventDefault();nav('/lesson/'+r.id);},style:{fontFamily:t.mono,fontSize:'12px',color:t.accent,cursor:'pointer',textDecoration:'none'}},'Go to lesson →')),
-          (L.exercises||[]).map(ex=>h(ExerciseRunner,{key:ex.id,ex:ex,lessonId:r.id,t:t,onSave:(rec)=>this.saveAttempt(rec)})));
-      }));
-  }
-
-  /* ===================== HISTORY ===================== */
-  pageHistory(t,nav){
-    const attempts=LS.get('sp:attempts',[]).slice().reverse();
-    const C=window.SP_CONTENT;
-    const byLesson={}; attempts.forEach(a=>{(byLesson[a.lessonId]=byLesson[a.lessonId]||[]).push(a);});
-    return h('div',null,
-      this.pageTitle(t,'Your progress','Exercise history','Every attempt you have made, most recent first, grouped by lesson. Scores, timestamps and exercise types are stored locally on this device.'),
-      attempts.length?h('div',{style:{display:'flex',gap:'10px',marginBottom:'24px',flexWrap:'wrap'}},
-        this.btn(t,'ghost','Export data (JSON)',()=>this.exportData()),
-        this.btn(t,'ghost','Clear history',()=>{ if(confirm('Clear all exercise history? This cannot be undone.')){ LS.set('sp:attempts',[]); this.forceUpdate(); } })):null,
-      !attempts.length?h('div',{style:{background:t.panel,border:'1px dashed '+t.line,borderRadius:t.radius,padding:'40px',textAlign:'center',color:t.muted}},
-        "You haven't done any exercises yet. ",h('a',{href:'#/lessons',onClick:(e)=>{e.preventDefault();nav('/lessons');},style:{color:t.accent,cursor:'pointer'}},'Start a lesson →'))
-      :Object.keys(byLesson).map(lid=>{const L=C.lessons[lid];
-        return h('div',{key:lid,style:{marginBottom:'26px'}},
-          h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'18px',marginBottom:'10px'}},L?('Lesson '+String(L.order).padStart(2,'0')+' · '+lessonShort(L.order,L.title,L.gloss)):lid),
-          h('div',{style:{border:'1px solid '+t.line,borderRadius:t.radius,overflow:'hidden'}},
-            byLesson[lid].map((a,i)=>h('div',{key:a.id,style:{display:'flex',alignItems:'center',gap:'14px',padding:'10px 16px',background:t.panel,borderBottom:i<byLesson[lid].length-1?'1px solid '+t.faint:'none'}},
-              h('div',{style:{flex:1}},
-                h('div',{style:{fontFamily:t.head,fontWeight:600,fontSize:'15px'}},a.title||a.kind),
-                h('div',{style:{fontFamily:t.mono,fontSize:'11.5px',color:t.muted}},fmtDate(a.timestamp)+' · '+kindLabel(a.kind))),
-              a.total>0?h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'17px',color:scoreColor(a.score/a.total,t)}},a.score+'/'+a.total):
-                h('div',{style:{fontFamily:t.mono,fontSize:'12px',color:t.muted}},'recorded')))));
+          (L.exercises||[]).map(ex=>h(ExerciseRunner,{key:ex.id,ex:ex,lessonId:r.id,t:t,saved:amap[ex.id]||null,onSave:(rec)=>this.saveAttempt(rec)})));
       }));
   }
 
@@ -748,7 +765,7 @@ class Component extends DCLogic {
   }
 
   stats(){
-    const C=window.SP_CONTENT; const completed=LS.get('sp:completed',[]); const attempts=LS.get('sp:attempts',[]);
+    const C=window.SP_CONTENT; const completed=LS.get('sp:completed',[]); const attempts=Object.values(this.attemptsMap());
     const avail=C.roadmap.filter(r=>r.status==='available');
     const scored=attempts.filter(a=>a.total>0);
     const avg=scored.length?Math.round(scored.reduce((s,a)=>s+a.score/a.total,0)/scored.length*100):null;
@@ -935,9 +952,28 @@ const THEMES = {
     mono:"'IBM Plex Mono', monospace", headWeight:700, titleSpacing:'-0.01em', radius:'7px', headUpper:false },
 };
 
+/* Storage layer — server only. The app must be served by server.js (or a Node host
+   running it); there is no file:// / localStorage mode. State lives in an in-memory
+   cache hydrated from /api/state on boot and pushed back (debounced) on every change.
+   Reads are synchronous against the cache; the app does not render until hydrate() resolves. */
 const LS = {
-  get(k,d){ try{const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
-  set(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} },
+  _cache:{}, _timer:null, onError:null,
+  _keys:['sp:attempts','sp:completed','sp:settings','sp:notes'],
+  get(k,d){ const v=this._cache[k]; return (v==null)?d:v; },
+  set(k,v){ this._cache[k]=v; clearTimeout(this._timer); this._timer=setTimeout(()=>this._push(),400); },
+  _push(){ const body={}; this._keys.forEach(k=>{ body[k]=(this._cache[k]==null?null:this._cache[k]); });
+    return fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(r=>{ if(!r.ok) throw new Error('bad status'); })
+      .catch(()=>{ if(this.onError) this.onError(); }); },
+  /* Load state from the server. Rejects if the server/API is unreachable (e.g. opened via file://
+     or served without server.js) — the app then shows a "run the server" screen. */
+  hydrate(){
+    if(!/^https?:$/.test(location.protocol)) return Promise.reject(new Error('no server'));
+    return fetch('/api/state').then(r=>r.ok?r.json():Promise.reject(new Error('bad status'))).then(d=>{
+      if(d&&typeof d==='object') this._keys.forEach(k=>{ if(k in d && d[k]!=null) this._cache[k]=d[k]; });
+      return true;
+    });
+  },
 };
 function normalize(s){ return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:"'()]/g,'').replace(/\s+/g,' ').trim(); }
 function fmtDate(ts){ try{ const d=new Date(ts); return d.toLocaleDateString('en',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}); }catch(e){return '';} }
@@ -1036,9 +1072,13 @@ function PronPractice(props){
 function ExerciseRunner(props){
   const t=props.t; const ex=props.ex;
   if(ex.kind==='flashcards') return h(Flashcards,props);
-  const [answers,setAnswers]=React.useState(()=>ex.items.map(()=>ex.kind==='mcq'?-1:''));
-  const [checked,setChecked]=React.useState(false);
-  const [saved,setSaved]=React.useState(false);
+  const prev=props.saved&&Array.isArray(props.saved.answers)?props.saved.answers:null; // restore last attempt
+  const [answers,setAnswers]=React.useState(()=>ex.items.map((it,i)=>{
+    if(prev&&prev[i]){ if(ex.kind==='mcq'){ return it.options.indexOf(prev[i].your); } const y=prev[i].your; return y==='—'?'':y; }
+    return ex.kind==='mcq'?-1:'';
+  }));
+  const [checked,setChecked]=React.useState(!!prev);
+  const [saved,setSaved]=React.useState(!!prev);
 
   function isCorrect(i){
     const it=ex.items[i];
@@ -1048,7 +1088,14 @@ function ExerciseRunner(props){
   function score(){ let s=0; ex.items.forEach((_,i)=>{ if(isCorrect(i)) s++; }); return s; }
   function check(){
     setChecked(true);
-    if(!saved){ const s=score(); props.onSave({exId:ex.id,lessonId:props.lessonId,kind:ex.kind,title:ex.title,score:s,total:ex.items.length}); setSaved(true); }
+    if(!saved){ const s=score();
+      const detail=ex.items.map((it,i)=>({
+        q: ex.kind==='mcq'?it.q:(it.prompt||''),
+        your: ex.kind==='mcq'?(answers[i]>=0?it.options[answers[i]]:'—'):(String(answers[i]||'').trim()||'—'),
+        correct: ex.kind==='mcq'?it.options[it.answer]:((it.answer||[])[0]||''),
+        ok: isCorrect(i),
+      }));
+      props.onSave({exId:ex.id,lessonId:props.lessonId,kind:ex.kind,title:ex.title,score:s,total:ex.items.length,answers:detail}); setSaved(true); }
   }
   function reset(){ setAnswers(ex.items.map(()=>ex.kind==='mcq'?-1:'')); setChecked(false); setSaved(false); }
 
@@ -1088,17 +1135,21 @@ function ExerciseRunner(props){
       checked?h('button',{onClick:reset,style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'9px 16px',borderRadius:t.radius,border:'1px solid '+t.accent+'66',background:'transparent',color:t.accent}},'Try again')
         :h('button',{onClick:check,style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'9px 18px',borderRadius:t.radius,border:'1px solid '+t.accent,background:t.accent,color:t.onAccent}},'Check'),
       checked?h('span',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'16px',color:scoreColor(s/ex.items.length,t)}},'Score: '+s+' / '+ex.items.length):null,
-      checked&&saved?h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.muted}},'✓ saved to history'):null));
+      checked&&saved?h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.muted}},'✓ saved'):null));
 }
 
 function Flashcards(props){
   const t=props.t; const ex=props.ex;
+  const prev=props.saved&&Array.isArray(props.saved.answers)?props.saved.answers:null; // restore last grading
   const [i,setI]=React.useState(0); const [flip,setFlip]=React.useState(false);
-  const [grades,setGrades]=React.useState({}); const [done,setDone]=React.useState(false); const [saved,setSaved]=React.useState(false);
+  const [grades,setGrades]=React.useState(()=>{ const g={}; if(prev) prev.forEach((d,idx)=>{ g[idx]=d.ok?'known':'review'; }); return g; });
+  const [done,setDone]=React.useState(!!prev); const [saved,setSaved]=React.useState(!!prev);
   const card=ex.items[i];
   function grade(g){ const ng={...grades,[i]:g}; setGrades(ng);
     if(i<ex.items.length-1){ setI(i+1); setFlip(false); }
-    else { setDone(true); if(!saved){ const known=Object.values(ng).filter(x=>x==='known').length; props.onSave({exId:ex.id,lessonId:props.lessonId,kind:'flashcards',title:ex.title,score:known,total:ex.items.length}); setSaved(true);} }
+    else { setDone(true); if(!saved){ const known=Object.values(ng).filter(x=>x==='known').length;
+      const detail=ex.items.map((it,idx)=>({q:it.front,your:(ng[idx]==='known'?'Knew it ✓':'Review'),correct:it.back,ok:ng[idx]==='known'}));
+      props.onSave({exId:ex.id,lessonId:props.lessonId,kind:'flashcards',title:ex.title,score:known,total:ex.items.length,answers:detail}); setSaved(true);} }
   }
   function restart(){ setI(0); setFlip(false); setGrades({}); setDone(false); setSaved(false); }
   if(done){ const known=Object.values(grades).filter(x=>x==='known').length;
