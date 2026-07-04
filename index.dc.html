@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:#f6f4ef;}
+
+  @keyframes sp-rec{0%,100%{opacity:1;}50%{opacity:.3;}}
+  .sp-rich a:hover{opacity:.78;}
+  .sp-scroll::-webkit-scrollbar{width:10px;height:10px;}
+  .sp-scroll::-webkit-scrollbar-thumb{background:#cfc7b8;border-radius:6px;}
+  ::selection{background:#1f4e5f;color:#fff;}
+  input,textarea,button{font-family:inherit;}
+</style>
+<script src="content/curriculum.js"></script>
+<script src="content/vocab.js"></script>
+<script src="content/vocab-l3.js"></script>
+<script src="content/lessons.js"></script>
+</helmet>
+<div>{{ app }}</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:&quot;100%&quot;}}">
+class Component extends DCLogic {
+  state = { ready:false, route:this.parseHash(), theme: (this.loadSettings().mode==='dark'?'dark':'light'), q:'' };
+
+  /* ---------- lifecycle ---------- */
+  componentDidMount(){
+    loadVoices();
+    try{ document.body.style.background=(THEMES[this.state.theme]||THEMES.light).bg; }catch(e){}
+    if('speechSynthesis' in window){ try{ speechSynthesis.onvoiceschanged = loadVoices; }catch(e){} }
+    const check=()=>{ const C=window.SP_CONTENT; if(C && C.lessons && C.lessons['a1-03'] && C.vocab && C.vocab['ser']){ this.setState({ready:true}); return true; } return false; };
+    if(!check()){
+      document.addEventListener('sp-content-ready', check);
+      document.addEventListener('sp-content-partial', check);
+      let n=0; const iv=setInterval(()=>{ if(check()||++n>120) clearInterval(iv); },60);
+    }
+    this._onHash=()=>{ this.setState({route:this.parseHash()}); if(!this._restore){ try{window.scrollTo(0,0);}catch(e){} } };
+    window.addEventListener('hashchange', this._onHash);
+  }
+  componentWillUnmount(){ window.removeEventListener('hashchange', this._onHash); }
+  componentDidUpdate(){
+    if(this._restore && this.state.route && this.state.route.name==='lesson'){
+      const data=this._restore; this._restore=null;
+      const color=this.state.theme==='dark'?'rgba(205,166,83,.34)':'rgba(225,160,45,.40)';
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        try{ window.scrollTo(0, data.scrollY||0); }catch(e){}
+        if(data.slug) highlightVocab(data.slug, color);
+      }));
+    }
+    if(this._focusAnchor && this.state.route && this.state.route.name==='lesson'){
+      const akey=this._focusAnchor; this._focusAnchor=null;
+      const color=this.state.theme==='dark'?'rgba(92,188,207,.45)':'rgba(31,78,95,.32)';
+      setTimeout(()=>{
+        try{ const el=document.querySelector('[data-note-anchor="'+akey+'"]');
+          if(el){ const r=el.getBoundingClientRect(); window.scrollTo(0,(window.scrollY||0)+r.top-120); flashEl(el,color); }
+        }catch(e){}
+      },80);
+    }
+  }
+  returnToLesson(){
+    let ret=null; try{ ret=JSON.parse(sessionStorage.getItem('sp:return')||'null'); }catch(e){}
+    if(!ret || !/^#\/lesson\//.test(ret.hash||'')){ this.nav('/vocab'); return; }
+    this._restore={scrollY:ret.scrollY||0, slug:ret.slug||null};
+    if(location.hash===ret.hash){ this.setState({route:this.parseHash()}); }
+    else { location.hash=ret.hash; }
+  }
+
+  loadSettings(){ return LS.get('sp:settings',{}) || {}; }
+  parseHash(){
+    let hsh=(location.hash||'').replace(/^#/,'');
+    if(!hsh || hsh==='/') return {name:'dashboard',param:null};
+    const [path,query]=hsh.split('?');
+    const seg=path.replace(/^\//,'').split('/');
+    const q=new URLSearchParams(query||'');
+    return {name:seg[0]||'dashboard', param:seg[1]?decodeURIComponent(seg[1]):null, query:q.get('q')||''};
+  }
+  nav(path){ location.hash = path; }
+  setTheme(th){ const s=this.loadSettings(); s.mode=th; LS.set('sp:settings',s); this.setState({theme:th}); try{ document.body.style.background=(THEMES[th]||THEMES.light).bg; }catch(e){} }
+
+  saveAttempt(rec){
+    const a=LS.get('sp:attempts',[]); rec.id='at_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); rec.timestamp=Date.now();
+    a.push(rec); if(a.length>800) a.splice(0,a.length-800); LS.set('sp:attempts',a);
+  }
+  toggleComplete(id){ const c=new Set(LS.get('sp:completed',[])); if(c.has(id))c.delete(id); else c.add(id); LS.set('sp:completed',[...c]); this.forceUpdate(); }
+
+  currentLevel(){
+    const C=window.SP_CONTENT; if(!C||!C.lessons) return 'A1';
+    const r=this.state.route;
+    if(r.name==='lesson' && C.lessons[r.param]) return C.lessons[r.param].level||'A1';
+    if(r.name==='vocab' && r.param && C.vocab && C.vocab[r.param]){
+      const e=C.vocab[r.param]; const lid=(e.lessons||[])[0]; if(lid && C.lessons[lid]) return C.lessons[lid].level||'A1';
+    }
+    const completed=LS.get('sp:completed',[]);
+    const avail=(C.roadmap||[]).filter(x=>x.status==='available'&&C.lessons[x.id]);
+    for(const x of avail){ if(!completed.includes(x.id)) return C.lessons[x.id].level||'A1'; }
+    if(avail.length) return C.lessons[avail[avail.length-1].id].level||'A1';
+    return 'A1';
+  }
+  levelHint(){
+    const r=this.state.route;
+    if(r.name==='lesson') return 'Level of this lesson';
+    if(r.name==='vocab' && r.param) return 'Level where this word is introduced';
+    return 'Your current level — the next lesson to study';
+  }
+
+  getNotes(){ return LS.get('sp:notes',[]) || []; }
+  notesForKey(key){ return this.getNotes().filter(n=>n.anchor && anchorKey(n.anchor)===key); }
+  addNote(note){ const a=this.getNotes(); note.id='nt_'+Date.now()+'_'+Math.random().toString(36).slice(2,6); note.createdAt=Date.now(); note.updatedAt=note.createdAt; a.push(note); LS.set('sp:notes',a); this.forceUpdate(); return note.id; }
+  updateNote(id,patch){ const a=this.getNotes(); const n=a.find(x=>x.id===id); if(n){ Object.assign(n,patch,{updatedAt:Date.now()}); LS.set('sp:notes',a); this.forceUpdate(); } }
+  deleteNote(id){ const a=this.getNotes().filter(x=>x.id!==id); LS.set('sp:notes',a); this.forceUpdate(); }
+  gotoNote(n){ if(!n||n.scope!=='anchored'||!n.anchor) return; const a=n.anchor; const C=window.SP_CONTENT; if(!a.lessonId||!(C.lessons&&C.lessons[a.lessonId])) return; this._focusAnchor=anchorKey(a); if(location.hash==='#/lesson/'+a.lessonId){ this.setState({route:this.parseHash()}); } else { this.nav('/lesson/'+a.lessonId); } }
+  importData(){
+    const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json,.json';
+    inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(!f) return; const rd=new FileReader();
+      rd.onload=()=>{ try{ const d=JSON.parse(rd.result); ['sp:attempts','sp:completed','sp:settings','sp:notes'].forEach(k=>{ if(d[k]!=null) LS.set(k,d[k]); }); try{ document.body.style.background=(THEMES[this.loadSettings().mode==='dark'?'dark':'light']||THEMES.light).bg; }catch(e){} this.setState({theme:this.loadSettings().mode==='dark'?'dark':'light'}); }catch(e){ alert('Could not read that file — is it a course data export?'); } };
+      rd.readAsText(f); };
+    inp.click();
+  }
+
+  renderVals(){ return { app: this.renderApp() }; }
+
+  /* ===================== APP SHELL ===================== */
+  renderApp(){
+    const t=THEMES[this.state.theme]||THEMES.light;
+    const nav=(p)=>this.nav(p);
+    if(!this.state.ready){
+      return h('div',{style:{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:t.bg,color:t.muted,fontFamily:t.body}},
+        h('div',{style:{textAlign:'center'}},
+          h('div',{style:{fontFamily:t.mono,fontSize:'12px',letterSpacing:'.18em',textTransform:'uppercase',animation:'sp-rec 1.4s infinite'}},'Loading the course…')));
+    }
+    return h('div',{style:{minHeight:'100vh',background:t.bg,color:t.ink,fontFamily:t.body,fontSize:'17px',lineHeight:1.6,WebkitFontSmoothing:'antialiased'}},
+      this.header(t,nav),
+      h('main',{key:this.state.route.name+(this.state.route.param||''),style:{maxWidth:'1080px',margin:'0 auto',padding:'0 28px 96px'}},
+        this.safePage(t,nav)),
+      this.footer(t,nav));
+  }
+
+  header(t,nav){
+    const route=this.state.route;
+    const items=[['dashboard','Home'],['lessons','Lessons'],['vocab','Vocabulary'],['exercises','Exercises'],['notebook','Notebook'],['history','History'],['sources','Sources']];
+    const active=(n)=> route.name===n || (n==='lessons'&&route.name==='lesson') || (n==='vocab'&&route.name==='vocab');
+    return h('header',{style:{position:'sticky',top:0,zIndex:50,background:t.panel,borderBottom:'1px solid '+t.line,boxShadow:'0 1px 0 rgba(0,0,0,.02)'}},
+      h('div',{style:{maxWidth:'1080px',margin:'0 auto',padding:'0 28px',display:'flex',alignItems:'center',gap:'18px',height:'62px'}},
+        h('a',{href:'#/dashboard',onClick:(e)=>{e.preventDefault();nav('/dashboard');},style:{display:'flex',alignItems:'baseline',gap:'10px',textDecoration:'none',color:t.ink,cursor:'pointer'}},
+          h('span',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',letterSpacing:t.titleSpacing}},'Curso de Español'),
+          h('span',{title:this.levelHint(),style:{fontFamily:t.mono,fontSize:'10px',color:t.onAccent,background:t.accent,padding:'2px 6px',borderRadius:'3px',letterSpacing:'.08em'}},this.currentLevel())),
+        h('nav',{style:{display:'flex',gap:'2px',marginLeft:'6px',flexWrap:'wrap'}},
+          items.map(([n,label])=>h('a',{key:n,href:'#/'+n,onClick:(e)=>{e.preventDefault();nav('/'+n);},
+            style:{textDecoration:'none',cursor:'pointer',fontFamily:t.head,fontSize:'14.5px',fontWeight:active(n)?700:500,
+              color:active(n)?t.accent:t.muted,padding:'7px 11px',borderRadius:t.radius,
+              background:active(n)?t.accentSoft:'transparent'}},label))),
+        h('div',{style:{flex:1}}),
+        this.searchBox(t,nav),
+        this.themeSwitch(t)));
+  }
+
+  searchBox(t,nav){
+    return h('form',{onSubmit:(e)=>{e.preventDefault(); const v=this.state.q.trim(); if(v) nav('/search?q='+encodeURIComponent(v));},
+      style:{display:'flex',alignItems:'center',gap:'6px',background:t.bg,border:'1px solid '+t.line,borderRadius:'20px',padding:'4px 6px 4px 12px'}},
+      h('span',{style:{color:t.muted,fontSize:'13px',fontFamily:t.mono}},'⌕'),
+      h('input',{value:this.state.q,placeholder:'Search…',onChange:(e)=>this.setState({q:e.target.value}),
+        style:{border:'none',background:'transparent',outline:'none',color:t.ink,fontSize:'14px',width:'120px'}}));
+  }
+
+  themeSwitch(t){
+    const dark=this.state.theme==='dark';
+    return h('button',{onClick:()=>this.setTheme(dark?'light':'dark'),title:dark?'Switch to light mode':'Switch to dark mode',
+      style:{cursor:'pointer',display:'inline-flex',alignItems:'center',gap:'7px',height:'34px',padding:'0 13px',borderRadius:'20px',
+        border:'1px solid '+t.line,background:t.bg,color:t.muted,fontFamily:t.head,fontWeight:600,fontSize:'13px',
+        transition:'background .15s,color .15s,border-color .15s'}},
+      dark?MoonIcon():SunIcon(),
+      h('span',null,dark?'Dark':'Light'));
+  }
+
+  footer(t,nav){
+    return h('footer',{style:{borderTop:'1px solid '+t.line,background:t.panel,padding:'26px 28px',marginTop:'40px'}},
+      h('div',{style:{maxWidth:'1080px',margin:'0 auto',display:'flex',flexWrap:'wrap',gap:'18px',justifyContent:'space-between',alignItems:'center',fontSize:'13px',color:t.muted,fontFamily:t.head}},
+        h('span',null,'Curso de Español · levels A1 → C2 · main track: Latin American Spanish'),
+        h('div',{style:{display:'flex',gap:'16px'}},
+          h('a',{href:'#/sources',onClick:(e)=>{e.preventDefault();nav('/sources');},style:{color:t.muted,cursor:'pointer'}},'Sources'),
+          h('a',{href:'#/about',onClick:(e)=>{e.preventDefault();nav('/about');},style:{color:t.muted,cursor:'pointer'}},'About / data'))));
+  }
+
+  /* ===================== ROUTER ===================== */
+  safePage(t,nav){
+    try{ return this.renderPage(t,nav); }
+    catch(e){ return h('pre',{style:{whiteSpace:'pre-wrap',color:'#a23a2e',fontFamily:'monospace',fontSize:'12px',padding:'40px 0'}}, 'RENDER ERROR:\n'+(e&&e.stack||e&&e.message||String(e))); }
+  }
+  renderPage(t,nav){
+    const r=this.state.route;
+    switch(r.name){
+      case 'lessons': return this.pageLessons(t,nav);
+      case 'lesson': return this.pageLesson(t,nav,r.param);
+      case 'vocab': return r.param? this.pageVocabEntry(t,nav,r.param): this.pageVocabIndex(t,nav);
+      case 'exercises': return this.pageExercises(t,nav);
+      case 'notebook': return this.pageNotebook(t,nav);
+      case 'history': return this.pageHistory(t,nav);
+      case 'search': return this.pageSearch(t,nav,r.query||this.state.q);
+      case 'sources': return this.pageSources(t,nav);
+      case 'about': return this.pageAbout(t,nav);
+      default: return this.pageDashboard(t,nav);
+    }
+  }
+
+  pageTitle(t,kicker,title,sub){
+    return h('div',{style:{padding:'40px 0 22px',borderBottom:'1px solid '+t.line,marginBottom:'30px'}},
+      kicker?h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.2em',textTransform:'uppercase',color:t.accent,marginBottom:'12px'}},kicker):null,
+      h('h1',{style:{margin:0,fontFamily:t.head,fontWeight:t.headWeight,fontSize:'34px',lineHeight:1.12,letterSpacing:t.titleSpacing,textTransform:t.headUpper?'none':'none'}},title),
+      sub?h('p',{style:{margin:'12px 0 0',color:t.muted,fontSize:'17px',maxWidth:'62ch'}},sub):null);
+  }
+
+  /* ===================== DASHBOARD ===================== */
+  pageDashboard(t,nav){
+    const C=window.SP_CONTENT; const st=this.stats();
+    const nextLesson = st.avail.find(r=>!st.completed.includes(r.id)) || st.avail[st.avail.length-1];
+    const stat=(big,label)=>h('div',{style:{flex:'1 1 0',minWidth:'120px',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'18px 20px'}},
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'30px',color:t.accent,lineHeight:1}},big),
+      h('div',{style:{fontSize:'13px',color:t.muted,marginTop:'7px'}},label));
+    return h('div',null,
+      h('div',{style:{padding:'52px 0 30px'}},
+        h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.2em',textTransform:'uppercase',color:t.accent,marginBottom:'14px'}},'Personal Spanish program'),
+        h('h1',{style:{margin:0,fontFamily:t.head,fontWeight:t.headWeight,fontSize:'46px',lineHeight:1.08,letterSpacing:t.titleSpacing,maxWidth:'18ch'}},'Learn Spanish properly — from A1 to literature.'),
+        h('p',{style:{margin:'18px 0 0',color:t.muted,fontSize:'18px',maxWidth:'64ch'}},'A structured, source-grounded course built on the CEFR framework and the Instituto Cervantes curriculum. Latin American Spanish as the main track, European Spanish marked throughout.'),
+        h('div',{style:{display:'flex',gap:'12px',marginTop:'26px',flexWrap:'wrap'}},
+          this.btn(t,'primary','Continue: '+lessonShort(nextLesson.order,nextLesson.title,nextLesson.gloss)+' →',()=>nav('/lesson/'+nextLesson.id)),
+          this.btn(t,'ghost','See all lessons',()=>nav('/lessons')))),
+      h('div',{style:{display:'flex',gap:'14px',flexWrap:'wrap',marginBottom:'40px'}},
+        stat(st.completed.length+' / '+st.avail.length,'lessons completed'),
+        stat(st.attempts.length,'exercises done'),
+        stat(st.avg==null?'—':st.avg+'%','average score'),
+        stat(st.totalVocab,'words in the dictionary')),
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'15px',textTransform:'uppercase',letterSpacing:'.12em',color:t.muted,margin:'0 0 16px'}},'Your path'),
+      this.levelTrack(t,nav),
+      h('div',{style:{height:'34px'}}),
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'15px',textTransform:'uppercase',letterSpacing:'.12em',color:t.muted,margin:'0 0 16px'}},'Available lessons'),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))',gap:'16px'}},
+        st.avail.map(r=>this.lessonCard(t,nav,r,st))));
+  }
+
+  levelTrack(t,nav){
+    const C=window.SP_CONTENT;
+    return h('div',{style:{display:'flex',gap:'10px',flexWrap:'wrap'}},
+      C.meta.levels.map(lv=>{
+        const active=lv==='A1';
+        return h('div',{key:lv,style:{flex:'1 1 0',minWidth:'130px',background:active?t.accent:t.panel,color:active?t.onAccent:t.muted,
+          border:'1px solid '+(active?t.accent:t.line),borderRadius:t.radius,padding:'16px 18px'}},
+          h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'22px'}},lv),
+          h('div',{style:{fontSize:'12.5px',marginTop:'4px',opacity:active?.92:1}},active?'In progress · 3 of 20 lessons':'Coming soon'));
+      }));
+  }
+
+  lessonCard(t,nav,r,st){
+    const done=st.completed.includes(r.id);
+    const L=window.SP_CONTENT.lessons[r.id];
+    const tp=lessonTitles(r.order,r.title,r.gloss);
+    return h('a',{key:r.id,href:'#/lesson/'+r.id,onClick:(e)=>{e.preventDefault();nav('/lesson/'+r.id);},
+      style:{display:'block',textDecoration:'none',color:t.ink,background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,
+        padding:'20px 22px',cursor:'pointer',transition:'border-color .15s',position:'relative'}},
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'10px'}},
+        h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.accent}},'Lesson '+String(r.order).padStart(2,'0')),
+        done?h('span',{style:{fontFamily:t.mono,fontSize:'10px',color:t.onAccent,background:t.accent,padding:'2px 7px',borderRadius:'10px'}},'✓ DONE')
+          :h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.muted}},(L&&L.estMinutes||40)+' min')),
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'19px',lineHeight:1.25,marginBottom:'8px'}},tp.main),
+      tp.sub?h('div',{style:{fontSize:'14px',color:t.muted}},tp.sub):null);
+  }
+
+  /* ===================== LESSONS LIST ===================== */
+  pageLessons(t,nav){
+    const C=window.SP_CONTENT; const completed=LS.get('sp:completed',[]);
+    return h('div',null,
+      this.pageTitle(t,'Level A1 · beginner stage','The lessons','The full A1 sequence — twenty lessons from absolute beginner to late-A1 competence. Lessons 1–3 are fully authored; the rest form the roadmap and will be filled in next.'),
+      h('div',{style:{display:'flex',flexDirection:'column',gap:'10px'}},
+        C.roadmap.map(r=>{
+          const avail=r.status==='available'; const done=completed.includes(r.id);
+          const tp=lessonTitles(r.order,r.title,r.gloss);
+          return h('div',{key:r.id,onClick:avail?()=>nav('/lesson/'+r.id):null,
+            style:{display:'flex',gap:'18px',alignItems:'flex-start',padding:'18px 20px',background:t.panel,
+              border:'1px solid '+t.line,borderRadius:t.radius,cursor:avail?'pointer':'default',opacity:avail?1:.6}},
+            h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'22px',color:avail?t.accent:t.muted,minWidth:'34px'}},String(r.order).padStart(2,'0')),
+            h('div',{style:{flex:1}},
+              h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'18px',lineHeight:1.25}},tp.main),
+              tp.sub?h('div',{style:{fontSize:'14px',color:t.muted,margin:'3px 0 8px'}},tp.sub):null,
+              h('div',{style:{display:'flex',gap:'6px',flexWrap:'wrap'}},
+                (r.tags||[]).map(tg=>h('span',{key:tg,style:{fontFamily:t.mono,fontSize:'10.5px',color:t.muted,border:'1px solid '+t.line,borderRadius:'10px',padding:'2px 8px'}},tg)))),
+            h('div',{style:{textAlign:'right',minWidth:'90px'}},
+              avail?(done?h('span',{style:{fontFamily:t.mono,fontSize:'10px',color:t.onAccent,background:t.accent,padding:'3px 8px',borderRadius:'10px'}},'✓ DONE')
+                :h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.accent}},'Open →'))
+                :h('span',{style:{fontFamily:t.mono,fontSize:'10.5px',color:t.muted,letterSpacing:'.08em'}},'UPCOMING')));
+        })));
+  }
+
+  /* ===================== LESSON ===================== */
+  pageLesson(t,nav,id){
+    const C=window.SP_CONTENT; const L=C.lessons[id];
+    if(!L) return this.notFound(t,nav,"That lesson isn't available yet.");
+    const completed=LS.get('sp:completed',[]); const done=completed.includes(id);
+    const tp=lessonTitles(L.order,L.title,L.gloss);
+    const idx=C.roadmap.findIndex(r=>r.id===id);
+    const prev=idx>0?C.roadmap[idx-1]:null; const next=idx<C.roadmap.length-1?C.roadmap[idx+1]:null;
+    return h('div',null,
+      h('div',{style:{padding:'38px 0 22px',borderBottom:'1px solid '+t.line,marginBottom:'8px'}},
+        h('div',{style:{display:'flex',alignItems:'center',gap:'10px',marginBottom:'14px'}},
+          h('span',{style:{fontFamily:t.mono,fontSize:'10px',color:t.onAccent,background:t.accent,padding:'2px 7px',borderRadius:'3px'}},L.level),
+          h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.accent,letterSpacing:'.16em',textTransform:'uppercase'}},'Lesson '+String(L.order).padStart(2,'0')),
+          h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.muted}},'· '+(L.estMinutes||40)+' min')),
+        h('h1',{style:{margin:0,fontFamily:t.head,fontWeight:t.headWeight,fontSize:'34px',lineHeight:1.14,letterSpacing:t.titleSpacing}},tp.main),
+        tp.sub?h('p',{style:{margin:'10px 0 0',color:t.muted,fontSize:'17px',fontStyle:'italic'}},tp.sub):null),
+      // objectives
+      this.callout(t,t.accent,'Learning objectives',
+        h('ul',{style:{margin:'8px 0 0',paddingLeft:'20px'}},(L.objectives||[]).map((o,i)=>h('li',{key:i,style:{marginBottom:'5px'}},o)))),
+      // blocks
+      h('div',{className:'sp-rich',style:{marginTop:'8px'}},
+        (L.blocks||[]).map((b,i)=>h(Annotatable,{key:'b'+i,app:this,t:t,anchor:{lessonId:id,kind:'block',blockIndex:i},label:blockLabel(L,b)}, this.renderBlock(t,nav,b,id,i)))),
+      // exercises
+      h('div',{style:{marginTop:'42px'}},
+        h('h2',{id:'ejercicios',style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'26px',borderBottom:'2px solid '+t.accent,paddingBottom:'8px',display:'inline-block'}},'Exercises'),
+        h('p',{style:{color:t.muted,fontSize:'15px',marginTop:'8px'}},'Translation, grammar, conjugation and vocabulary recall. Your attempts are saved automatically — review them under History.'),
+        (L.exercises||[]).map(ex=>h(ExerciseRunner,{key:ex.id,ex:ex,lessonId:id,t:t,onSave:(rec)=>this.saveAttempt(rec)}))),
+      // summary
+      this.summaryBox(t,L),
+      // further reading
+      this.furtherReading(t,nav,L),
+      // sources
+      this.lessonSources(t,nav,L),
+      // footer nav
+      h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'12px',marginTop:'40px',paddingTop:'24px',borderTop:'1px solid '+t.line,flexWrap:'wrap'}},
+        prev&&C.lessons[prev.id]?this.btn(t,'ghost','← '+lessonShort(prev.order,prev.title,prev.gloss),()=>nav('/lesson/'+prev.id)):h('span',null,''),
+        this.btn(t,done?'ghost':'primary',done?'✓ Marked complete — undo':'Mark lesson as complete',()=>this.toggleComplete(id)),
+        next&&C.lessons[next.id]?this.btn(t,'ghost',lessonShort(next.order,next.title,next.gloss)+' →',()=>nav('/lesson/'+next.id)):h('span',null,'')));
+  }
+
+  /* ---- block renderer ---- */
+  renderBlock(t,nav,b,lessonId,key){
+    switch(b.type){
+      case 'heading':
+        return h('h2',{key:key,style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'24px',margin:'38px 0 6px',letterSpacing:t.titleSpacing,
+          paddingLeft:'14px',borderLeft:'3px solid '+t.accent}},b.text);
+      case 'prose':
+        return h('p',{key:key,style:{margin:'14px 0',fontSize:'17.5px',maxWidth:'68ch'}},renderRichText(b.html,(p)=>nav(p),t));
+      case 'grammar':
+        return this.callout(t,t.accent,b.title||'Grammar',h('div',{style:{fontSize:'16px',lineHeight:1.65}},renderRichText(b.html,(p)=>nav(p),t)),'Grammar');
+      case 'cultural':
+        return this.callout(t,t.cultural,b.title||'Cultural note',h('div',{style:{fontSize:'16px',lineHeight:1.65}},renderRichText(b.html,(p)=>nav(p),t)),'Cultural note');
+      case 'variant':
+        return this.variantNote(t,b);
+      case 'pronunciation':
+        return this.pronunciationBlock(t,b,key);
+      case 'table':
+        return this.tableBlock(t,b,key);
+      case 'vocabtable':
+        return this.vocabTableBlock(t,nav,b,key,lessonId);
+      case 'examples':
+        return this.examplesBlock(t,b,key,lessonId);
+      case 'pronpractice':
+        return h(PronPractice,{key:key,text:b.text,note:b.note,lessonId:lessonId,t:t});
+      case 'collapsible':
+        return h('details',{key:key,style:{margin:'16px 0',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'10px 16px'}},
+          h('summary',{style:{cursor:'pointer',fontFamily:t.head,fontWeight:600}},b.title),
+          h('div',{style:{marginTop:'8px'}},renderRichText(b.html,(p)=>nav(p),t)));
+      case 'media':
+        return h('div',{key:key,style:{margin:'18px 0',borderRadius:t.radius,border:'1px dashed '+t.line,
+          background:'repeating-linear-gradient(45deg,'+t.panel+','+t.panel+'10px,'+t.bg+'10px,'+t.bg+'20px)',
+          padding:'34px',textAlign:'center',fontFamily:t.mono,fontSize:'12px',color:t.muted}},'['+(b.kind||'media')+'] '+(b.caption||''));
+      default: return null;
+    }
+  }
+
+  callout(t,color,title,body,kicker){
+    return h('div',{style:{margin:'20px 0',background:t.panel,border:'1px solid '+t.line,borderLeft:'3px solid '+color,borderRadius:t.radius,padding:'16px 20px'}},
+      h('div',{style:{fontFamily:t.mono,fontSize:'12px',letterSpacing:'.16em',textTransform:'uppercase',color:color,marginBottom:'9px',fontWeight:700}},title),
+      body);
+  }
+
+  variantNote(t,b){
+    const col=(label,sub,txt,bg)=>h('div',{style:{flex:'1 1 200px',background:bg,borderRadius:t.radius,padding:'12px 14px'}},
+      h('div',{style:{fontFamily:t.mono,fontSize:'10.5px',letterSpacing:'.1em',textTransform:'uppercase',color:t.accent,marginBottom:'6px'}},label,
+        h('span',{style:{color:t.muted,marginLeft:'6px',letterSpacing:0,textTransform:'none'}},sub)),
+      h('div',{style:{fontSize:'15px',lineHeight:1.55}},txt));
+    return h('div',{style:{margin:'20px 0',border:'1px solid '+t.accent+'55',borderRadius:t.radius,overflow:'hidden'}},
+      h('div',{style:{background:t.accent,color:t.onAccent,padding:'8px 16px',fontFamily:t.mono,fontSize:'11px',fontWeight:700,letterSpacing:'.14em',textTransform:'uppercase',display:'flex',alignItems:'center',gap:'8px'}},
+        h('span',{style:{border:'1px solid currentColor',opacity:.85,borderRadius:'3px',padding:'1px 5px',fontSize:'9.5px'}},'VARIANT'),(b.title||'Latin America vs. Spain')),
+      h('div',{style:{padding:'14px',display:'flex',gap:'12px',flexWrap:'wrap',background:t.panel}},
+        col('Latin America','· main track',b.la,t.accentSoft),
+        col('Spain','· comparison',b.eu,t.bg)),
+      b.note?h('div',{style:{padding:'0 16px 14px',background:t.panel,fontSize:'14px',color:t.muted,fontStyle:'italic'}},b.note):null);
+  }
+
+  pronunciationBlock(t,b,key){
+    return h('div',{key:key,style:{margin:'18px 0'}},
+      b.html?h('p',{style:{fontSize:'16px',color:t.muted,maxWidth:'66ch'}},b.html):null,
+      h('div',{style:{display:'flex',flexWrap:'wrap',gap:'10px'}},
+        (b.items||[]).map((it,i)=>h('div',{key:i,style:{display:'flex',alignItems:'center',gap:'10px',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'10px 14px',minWidth:'200px',flex:'1 1 200px'}},
+          h(SpeakButton,{text:it.text,t:t,big:true}),
+          h('div',null,
+            h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px'}},it.text,
+              it.ipa?h('span',{style:{fontFamily:t.mono,fontSize:'13px',color:t.accent,marginLeft:'8px',fontWeight:400}},it.ipa):null),
+            it.note?h('div',{style:{fontSize:'13px',color:t.muted,marginTop:'2px'}},it.note):null)))));
+  }
+
+  tableBlock(t,b,key){
+    return h('div',{key:key,style:{margin:'20px 0'}},
+      b.title?h('div',{style:{fontFamily:t.head,fontWeight:700,fontSize:'15px',marginBottom:'8px',color:t.ink}},b.title):null,
+      h('div',{className:'sp-scroll',style:{overflowX:'auto',border:'1px solid '+t.line,borderRadius:t.radius}},
+        h('table',{style:{borderCollapse:'collapse',width:'100%',fontSize:'15px',background:t.panel}},
+          b.head?h('thead',null,h('tr',null,b.head.map((hd,i)=>h('th',{key:i,style:{textAlign:'left',padding:'10px 14px',background:t.accentSoft,color:t.accent,
+            fontFamily:t.head,fontWeight:700,fontSize:'13px',borderBottom:'1px solid '+t.line,whiteSpace:'nowrap'}},hd)))):null,
+          h('tbody',null,(b.rows||[]).map((row,ri)=>h('tr',{key:ri,style:{borderBottom:'1px solid '+t.faint}},
+            row.map((cell,ci)=>h('td',{key:ci,style:{padding:'9px 14px',verticalAlign:'top',fontFamily:ci===0?t.head:t.body,fontWeight:ci===0?600:400}},cell))))))));
+  }
+
+  vocabTableBlock(t,nav,b,key,lessonId){
+    const core=b.kind==='core'; const L=window.SP_CONTENT.lessons[lessonId];
+    return h('div',{key:key,style:{margin:'20px 0'}},
+      h('div',{style:{display:'flex',alignItems:'center',gap:'10px',marginBottom:'8px'}},
+        h('span',{style:{fontFamily:t.mono,fontSize:'10.5px',letterSpacing:'.1em',textTransform:'uppercase',color:core?t.accent:t.muted,
+          border:'1px solid '+(core?t.accent:t.line),borderRadius:'10px',padding:'2px 9px'}},core?'Core vocabulary':'Supplementary'),
+        h('span',{style:{fontFamily:t.head,fontWeight:700,fontSize:'15px',color:t.ink}},b.title||'')),
+      h('div',{className:'sp-scroll',style:{overflowX:'auto',border:'1px solid '+t.line,borderRadius:t.radius}},
+        h('table',{style:{borderCollapse:'collapse',width:'100%',fontSize:'15px',background:t.panel}},
+          h('thead',null,h('tr',null,['','Word','Pron.','Meaning','Register',''].map((hd,i)=>h('th',{key:i,style:{textAlign:'left',padding:'9px 12px',background:t.accentSoft,
+            color:t.accent,fontFamily:t.head,fontWeight:700,fontSize:'12px',borderBottom:'1px solid '+t.line}},hd)))),
+          h('tbody',null,(b.rows||[]).map((row,ri)=>h('tr',{key:ri,style:{borderBottom:'1px solid '+t.faint}},
+            h('td',{style:{padding:'7px 12px',width:'40px'}},h(SpeakButton,{text:(row.word||'').replace(/\(.*?\)/g,'').replace(/\s*\/\s*/g,', '),t:t})),
+            h('td',{style:{padding:'7px 12px',fontFamily:t.head,fontWeight:600,whiteSpace:'nowrap'}},
+              row.slug?h(VocabLink,{slug:row.slug,disp:row.word,nav:nav,t:t}):row.word),
+            h('td',{style:{padding:'7px 12px',fontFamily:t.mono,fontSize:'12.5px',color:t.muted,whiteSpace:'nowrap'}},row.pron||''),
+            h('td',{style:{padding:'7px 12px'}},row.meaning||''),
+            h('td',{style:{padding:'7px 12px',fontSize:'13px',color:t.muted}},row.register||''),
+            h('td',{style:{padding:'4px 8px',width:'30px',textAlign:'center'}},
+              h(NoteHandle,{app:this,t:t,placement:'inline',tagAnchor:true,
+                anchor:{lessonId:lessonId,kind:'row',blockIndex:key,rowIndex:ri},
+                label:('Lesson '+String((L&&L.order)||0).padStart(2,'0')+' · '+(row.word||'')),
+                notes:this.notesForKey(anchorKey({lessonId:lessonId,kind:'row',blockIndex:key,rowIndex:ri})),visible:true})))))))); 
+  }
+
+  examplesBlock(t,b,key,lessonId){
+    const L=window.SP_CONTENT.lessons[lessonId];
+    return h('div',{key:key,style:{margin:'20px 0'}},
+      b.title?h('div',{style:{fontFamily:t.head,fontWeight:700,fontSize:'15px',marginBottom:'8px',color:t.ink}},b.title):null,
+      h('div',{style:{display:'flex',flexDirection:'column',gap:'2px',border:'1px solid '+t.line,borderRadius:t.radius,overflow:'hidden'}},
+        (b.items||[]).map((it,i)=>h('div',{key:i,style:{display:'flex',gap:'12px',alignItems:'flex-start',padding:'11px 14px',background:t.panel,borderBottom:i<b.items.length-1?'1px solid '+t.faint:'none'}},
+          h(SpeakButton,{text:it.es,t:t}),
+          h('div',{style:{flex:1}},
+            h('div',{style:{fontSize:'16.5px',fontWeight:500}},it.es),
+            h('div',{style:{fontSize:'14.5px',color:t.muted,marginTop:'2px'}},it.en),
+            it.note?h('div',{style:{fontSize:'13px',color:t.accent,marginTop:'3px',fontStyle:'italic'}},it.note):null),
+          h('div',{style:{flex:'0 0 auto',paddingTop:'2px'}},
+            h(NoteHandle,{app:this,t:t,placement:'inline',tagAnchor:true,
+              anchor:{lessonId:lessonId,kind:'item',blockIndex:key,itemIndex:i},
+              label:('Lesson '+String((L&&L.order)||0).padStart(2,'0')+' · “'+(it.es||'').slice(0,40)+'”'),
+              notes:this.notesForKey(anchorKey({lessonId:lessonId,kind:'item',blockIndex:key,itemIndex:i})),visible:true})))))); 
+  }
+
+  summaryBox(t,L){
+    return h('div',{style:{margin:'40px 0 0',background:t.accent,color:t.onAccent,borderRadius:t.radius,padding:'24px 26px'}},
+      h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.18em',textTransform:'uppercase',opacity:.85,marginBottom:'12px'}},'Quick-revision summary'),
+      h('ul',{style:{margin:0,paddingLeft:'20px',columns: (L.summary&&L.summary.length>4)?'2':'1',columnGap:'30px'}},
+        (L.summary||[]).map((s,i)=>h('li',{key:i,style:{marginBottom:'8px',fontSize:'15px',lineHeight:1.5,breakInside:'avoid'}},s))));
+  }
+
+  furtherReading(t,nav,L){
+    const V=window.SP_CONTENT.vocab; const slugs=(L.vocabIndex||[]).filter(s=>V[s]);
+    if(!slugs.length) return null;
+    return h('div',{style:{marginTop:'34px'}},
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'22px',marginBottom:'6px'}},'Further reading — dictionary'),
+      h('p',{style:{color:t.muted,fontSize:'14px',marginTop:0}},'A full dictionary entry for every word in this lesson: definition, part of speech, etymology, synonyms, register and dialect notes.'),
+      h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:'8px'}},
+        slugs.map(s=>{const e=V[s]; return h('a',{key:s,href:'#/vocab/'+s,onClick:(ev)=>{ev.preventDefault();rememberReturn(s);nav('/vocab/'+s);},
+          style:{textDecoration:'none',color:t.ink,background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'9px 13px',cursor:'pointer',display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:'8px'}},
+          h('span',{style:{fontFamily:t.head,fontWeight:600}},e.word),
+          h('span',{style:{fontFamily:t.mono,fontSize:'10px',color:t.muted}},(e.pos||'').split(' ')[0]));})));
+  }
+
+  lessonSources(t,nav,L){
+    const all=window.SP_CONTENT.sources; const used=(L.sources||[]).map(id=>all.find(s=>s.id===id)).filter(Boolean);
+    if(!used.length) return null;
+    return h('div',{style:{marginTop:'30px',paddingTop:'16px',borderTop:'1px dashed '+t.line}},
+      h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.14em',textTransform:'uppercase',color:t.muted,marginBottom:'8px'}},'Sources for this lesson'),
+      h('div',{style:{fontSize:'13.5px',color:t.muted,lineHeight:1.6}},
+        used.map((s,i)=>h('span',{key:s.id},h('a',{href:'#/sources',onClick:(e)=>{e.preventDefault();nav('/sources');},style:{color:t.accent,cursor:'pointer',textDecoration:'none'}},s.author),' — '+s.title,i<used.length-1?h('span',null,'  ·  '):null))));
+  }
+
+  /* ===================== VOCAB INDEX ===================== */
+  pageVocabIndex(t,nav){
+    const V=window.SP_CONTENT.vocab;
+    const all=Object.keys(V).map(s=>V[s]).sort((a,b)=>a.word.localeCompare(b.word,'es'));
+    const groups={};
+    all.forEach(e=>{ const c=e.word.replace(/[¿¡]/g,'').trim()[0].toUpperCase(); (groups[c]=groups[c]||[]).push(e); });
+    return h('div',null,
+      this.pageTitle(t,'Course dictionary','Vocabulary','Every word taught in the course, with a full dictionary-style entry. '+all.length+' entries and growing. Click any word for definition, etymology, synonyms, register and dialect notes.'),
+      Object.keys(groups).sort((a,b)=>a.localeCompare(b,'es')).map(letter=>
+        h('div',{key:letter,style:{marginBottom:'22px'}},
+          h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'18px',color:t.accent,borderBottom:'1px solid '+t.line,paddingBottom:'4px',marginBottom:'10px'}},letter),
+          h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))',gap:'8px'}},
+            groups[letter].map(e=>h('a',{key:e.slug,href:'#/vocab/'+e.slug,onClick:(ev)=>{ev.preventDefault();nav('/vocab/'+e.slug);},
+              style:{textDecoration:'none',color:t.ink,background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'10px 13px',cursor:'pointer'}},
+              h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:'8px'}},
+                h('span',{style:{fontFamily:t.head,fontWeight:600,fontSize:'16px'}},e.word),
+                h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.accent}},e.pron||'')),
+              h('div',{style:{fontSize:'13.5px',color:t.muted,marginTop:'2px',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},e.definition)))))));
+  }
+
+  /* ===================== VOCAB ENTRY ===================== */
+  pageVocabEntry(t,nav,slug){
+    const V=window.SP_CONTENT.vocab; const e=V[slug];
+    if(!e) return this.notFound(t,nav,'That dictionary entry does not exist.');
+    const field=(label,val)=> (val&&(!Array.isArray(val)||val.length))?h('div',{style:{display:'flex',gap:'14px',padding:'10px 0',borderBottom:'1px solid '+t.faint}},
+      h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.08em',textTransform:'uppercase',color:t.muted,minWidth:'120px',paddingTop:'2px'}},label),
+      h('div',{style:{flex:1,fontSize:'15.5px'}},Array.isArray(val)?val.join(', '):val)):null;
+    const lessonsLinks=(e.lessons||[]).map(id=>{const r=window.SP_CONTENT.roadmap.find(x=>x.id===id);return r;}).filter(Boolean);
+    let _ret=null; try{ _ret=JSON.parse(sessionStorage.getItem('sp:return')||'null'); }catch(_e){}
+    const backLesson=(_ret && _ret.slug===slug && /^#\/lesson\//.test(_ret.hash||''))?_ret:null;
+    let backOrder=''; if(backLesson){ const lid=backLesson.hash.replace('#/lesson/',''); const rr=window.SP_CONTENT.roadmap.find(x=>x.id===lid); backOrder=rr?String(rr.order).padStart(2,'0'):''; }
+    return h('div',null,
+      h('div',{style:{padding:'36px 0 10px',display:'flex',gap:'18px',alignItems:'center',flexWrap:'wrap'}},
+        backLesson?h('a',{href:backLesson.hash,onClick:(ev)=>{ev.preventDefault();this.returnToLesson();},style:{fontFamily:t.mono,fontSize:'12px',color:t.accent,textDecoration:'none',cursor:'pointer',fontWeight:700}},'← Back to Lesson '+backOrder):null,
+        h('a',{href:'#/vocab',onClick:(ev)=>{ev.preventDefault();nav('/vocab');},style:{fontFamily:t.mono,fontSize:'12px',color:backLesson?t.muted:t.accent,textDecoration:'none',cursor:'pointer'}},backLesson?'Dictionary index':'← Dictionary')),
+      h('div',{style:{display:'flex',alignItems:'flex-end',gap:'16px',flexWrap:'wrap',borderBottom:'2px solid '+t.accent,paddingBottom:'16px'}},
+        h('h1',{style:{margin:0,fontFamily:t.head,fontWeight:t.headWeight,fontSize:'44px',lineHeight:1}},e.word),
+        e.pron?h('span',{style:{fontFamily:t.mono,fontSize:'18px',color:t.accent}},e.pron):null,
+        h(SpeakButton,{text:(e.word||'').replace(/[¿¡?]/g,'').replace(/\s*\/\s*/g,', '),t:t,big:true,label:'Listen'})),
+      h('p',{style:{fontFamily:t.head,fontStyle:'italic',color:t.muted,fontSize:'15px',margin:'10px 0 4px'}},e.pos||''),
+      h('p',{style:{fontSize:'19px',margin:'8px 0 18px',maxWidth:'66ch'}},e.definition),
+      (e.examples&&e.examples.length)?h('div',{style:{margin:'0 0 20px',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,overflow:'hidden'}},
+        e.examples.map((ex,i)=>h('div',{key:i,style:{display:'flex',gap:'10px',alignItems:'flex-start',padding:'10px 14px',borderBottom:i<e.examples.length-1?'1px solid '+t.faint:'none'}},
+          h(SpeakButton,{text:ex.es,t:t}),
+          h('div',null,h('div',{style:{fontSize:'16px',fontWeight:500}},ex.es),h('div',{style:{fontSize:'14px',color:t.muted}},ex.en))))):null,
+      e.conjugation?h('div',{style:{margin:'0 0 20px'}},
+        h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.12em',textTransform:'uppercase',color:t.accent,marginBottom:'8px'}},e.conjugation.label),
+        h('div',{style:{border:'1px solid '+t.line,borderRadius:t.radius,overflow:'hidden'}},
+          e.conjugation.rows.map((r,i)=>h('div',{key:i,style:{display:'flex',background:t.panel,borderBottom:i<e.conjugation.rows.length-1?'1px solid '+t.faint:'none'}},
+            h('div',{style:{flex:'0 0 45%',padding:'8px 14px',color:t.muted,fontSize:'14px'}},r[0]),
+            h('div',{style:{flex:1,padding:'8px 14px',fontFamily:t.head,fontWeight:600}},r[1]))))):null,
+      h('div',{style:{background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'6px 18px'}},
+        field('Part of speech',e.pos),
+        field('Gender',e.gender),
+        field('Plural',e.plural),
+        field('Register',e.register),
+        field('Synonyms',e.synonyms),
+        field('Antonyms',e.antonyms),
+        field('Word family',e.family),
+        field('Etymology',e.etymology),
+        field('Dialect note',e.dialect)),
+      lessonsLinks.length?h('div',{style:{marginTop:'18px',fontSize:'14px',color:t.muted}},'Appears in: ',
+        lessonsLinks.map((r,i)=>h('span',{key:r.id},h('a',{href:'#/lesson/'+r.id,onClick:(ev)=>{ev.preventDefault();nav('/lesson/'+r.id);},style:{color:t.accent,cursor:'pointer',textDecoration:'none'}},'Lesson '+String(r.order).padStart(2,'0')),i<lessonsLinks.length-1?', ':'')) ):null);
+  }
+
+  /* ===================== EXERCISES ===================== */
+  pageExercises(t,nav){
+    const C=window.SP_CONTENT; const attempts=LS.get('sp:attempts',[]);
+    const avail=C.roadmap.filter(r=>r.status==='available'&&C.lessons[r.id]);
+    return h('div',null,
+      this.pageTitle(t,'Practice','Exercises','All exercises across the available lessons. Do them here or inside each lesson — every attempt is saved to your history with a timestamp and score.'),
+      avail.map(r=>{const L=C.lessons[r.id];
+        return h('div',{key:r.id,style:{marginBottom:'30px'}},
+          h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:'10px'}},
+            h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',margin:0}},'Lesson '+String(L.order).padStart(2,'0')+' · '+lessonShort(L.order,L.title,L.gloss)),
+            h('a',{href:'#/lesson/'+r.id,onClick:(e)=>{e.preventDefault();nav('/lesson/'+r.id);},style:{fontFamily:t.mono,fontSize:'12px',color:t.accent,cursor:'pointer',textDecoration:'none'}},'Go to lesson →')),
+          (L.exercises||[]).map(ex=>h(ExerciseRunner,{key:ex.id,ex:ex,lessonId:r.id,t:t,onSave:(rec)=>this.saveAttempt(rec)})));
+      }));
+  }
+
+  /* ===================== HISTORY ===================== */
+  pageHistory(t,nav){
+    const attempts=LS.get('sp:attempts',[]).slice().reverse();
+    const C=window.SP_CONTENT;
+    const byLesson={}; attempts.forEach(a=>{(byLesson[a.lessonId]=byLesson[a.lessonId]||[]).push(a);});
+    return h('div',null,
+      this.pageTitle(t,'Your progress','Exercise history','Every attempt you have made, most recent first, grouped by lesson. Scores, timestamps and exercise types are stored locally on this device.'),
+      attempts.length?h('div',{style:{display:'flex',gap:'10px',marginBottom:'24px',flexWrap:'wrap'}},
+        this.btn(t,'ghost','Export data (JSON)',()=>this.exportData()),
+        this.btn(t,'ghost','Clear history',()=>{ if(confirm('Clear all exercise history? This cannot be undone.')){ LS.set('sp:attempts',[]); this.forceUpdate(); } })):null,
+      !attempts.length?h('div',{style:{background:t.panel,border:'1px dashed '+t.line,borderRadius:t.radius,padding:'40px',textAlign:'center',color:t.muted}},
+        "You haven't done any exercises yet. ",h('a',{href:'#/lessons',onClick:(e)=>{e.preventDefault();nav('/lessons');},style:{color:t.accent,cursor:'pointer'}},'Start a lesson →'))
+      :Object.keys(byLesson).map(lid=>{const L=C.lessons[lid];
+        return h('div',{key:lid,style:{marginBottom:'26px'}},
+          h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'18px',marginBottom:'10px'}},L?('Lesson '+String(L.order).padStart(2,'0')+' · '+lessonShort(L.order,L.title,L.gloss)):lid),
+          h('div',{style:{border:'1px solid '+t.line,borderRadius:t.radius,overflow:'hidden'}},
+            byLesson[lid].map((a,i)=>h('div',{key:a.id,style:{display:'flex',alignItems:'center',gap:'14px',padding:'10px 16px',background:t.panel,borderBottom:i<byLesson[lid].length-1?'1px solid '+t.faint:'none'}},
+              h('div',{style:{flex:1}},
+                h('div',{style:{fontFamily:t.head,fontWeight:600,fontSize:'15px'}},a.title||a.kind),
+                h('div',{style:{fontFamily:t.mono,fontSize:'11.5px',color:t.muted}},fmtDate(a.timestamp)+' · '+kindLabel(a.kind))),
+              a.total>0?h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'17px',color:scoreColor(a.score/a.total,t)}},a.score+'/'+a.total):
+                h('div',{style:{fontFamily:t.mono,fontSize:'12px',color:t.muted}},'recorded')))));
+      }));
+  }
+
+  pageNotebook(t,nav){
+    const notes=this.getNotes().slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    const filter=this.state.noteFilter||'all';
+    const q=(this.state.noteQ||'').trim().toLowerCase();
+    let shown=notes.filter(n=> filter==='all'?true:(filter==='general'?n.scope==='general':n.scope==='anchored'));
+    if(q) shown=shown.filter(n=> ((n.title||'')+' '+(n.body||'')+' '+(n.label||'')).toLowerCase().includes(q));
+    const generalN=notes.filter(n=>n.scope==='general').length; const anchoredN=notes.length-generalN;
+    const editId=this.state.editingNoteId||null;
+    const draftTitle=this.state.noteDraftTitle||''; const draftBody=this.state.noteDraftBody||'';
+    const save=()=>{ const bd=(draftBody||'').trim(); if(!bd) return;
+      if(editId) this.updateNote(editId,{title:(draftTitle||'').trim(),body:bd});
+      else this.addNote({scope:'general',anchor:null,title:(draftTitle||'').trim(),body:bd});
+      this.setState({noteDraftTitle:'',noteDraftBody:'',editingNoteId:null}); };
+    const editNote=(n)=>{ this.setState({editingNoteId:n.id,noteDraftTitle:n.title||'',noteDraftBody:n.body||''}); try{window.scrollTo(0,0);}catch(e){} };
+    const inputStyle={width:'100%',boxSizing:'border-box',padding:'9px 12px',fontSize:'15px',fontFamily:t.body,borderRadius:t.radius,border:'1px solid '+t.line,background:t.bg,color:t.ink,outline:'none',marginBottom:'8px'};
+    const chip=(key,label,n)=>h('button',{key:key,onClick:()=>this.setState({noteFilter:key}),
+      style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'13px',padding:'5px 12px',borderRadius:'20px',
+        border:'1px solid '+(filter===key?t.accent:t.line),background:filter===key?t.accent:'transparent',color:filter===key?t.onAccent:t.muted}},
+      label+(n!=null?(' ('+n+')'):''));
+    return h('div',null,
+      this.pageTitle(t,'Your notebook','Notes','Jot anything here, or attach a note to a specific paragraph, table row or example inside a lesson — look for the note icon as you read. Everything is saved on this device and travels with your data export.'),
+      // composer
+      h('div',{style:{background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'16px 18px',marginBottom:'24px'}},
+        h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.12em',textTransform:'uppercase',color:t.accent,marginBottom:'10px'}},editId?'Edit note':'New note'),
+        h('input',{value:draftTitle,placeholder:'Title (optional)',onChange:(e)=>this.setState({noteDraftTitle:e.target.value}),style:inputStyle}),
+        h('textarea',{value:draftBody,placeholder:'Write a note…',rows:3,onChange:(e)=>this.setState({noteDraftBody:e.target.value}),
+          style:Object.assign({},inputStyle,{resize:'vertical',minHeight:'70px',marginBottom:0})}),
+        h('div',{style:{display:'flex',gap:'8px',marginTop:'10px',justifyContent:'flex-end'}},
+          editId?this.btn(t,'ghost','Cancel',()=>this.setState({editingNoteId:null,noteDraftTitle:'',noteDraftBody:''})):null,
+          this.btn(t,'primary',editId?'Update note':'Add note',save))),
+      // controls
+      h('div',{style:{display:'flex',gap:'10px',alignItems:'center',flexWrap:'wrap',marginBottom:'18px'}},
+        chip('all','All',notes.length), chip('general','General',generalN), chip('anchored','In lessons',anchoredN),
+        h('div',{style:{flex:1}}),
+        h('input',{value:this.state.noteQ||'',placeholder:'Search notes…',onChange:(e)=>this.setState({noteQ:e.target.value}),
+          style:{padding:'7px 12px',fontSize:'14px',fontFamily:t.body,borderRadius:'20px',border:'1px solid '+t.line,background:t.bg,color:t.ink,outline:'none',width:'180px'}}),
+        this.btn(t,'ghost','Export',()=>this.exportData()),
+        this.btn(t,'ghost','Import',()=>this.importData())),
+      // list
+      !shown.length?h('div',{style:{background:t.panel,border:'1px dashed '+t.line,borderRadius:t.radius,padding:'40px',textAlign:'center',color:t.muted}},
+        notes.length?'No notes match.':'No notes yet. Write one above, or open a lesson and use the note icon next to any paragraph, table row or example.'):
+      h('div',{style:{display:'flex',flexDirection:'column',gap:'12px'}},
+        shown.map(n=>{
+          const orphan=n.scope==='anchored'&&isOrphan(n.anchor);
+          return h('div',{key:n.id,style:{background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'14px 16px'}},
+            h('div',{style:{display:'flex',alignItems:'center',gap:'10px',marginBottom:'7px',flexWrap:'wrap'}},
+              n.scope==='anchored'
+                ? (orphan
+                    ? h('span',{style:{fontFamily:t.mono,fontSize:'10.5px',letterSpacing:'.06em',textTransform:'uppercase',color:t.warn,border:'1px solid '+t.warn,borderRadius:'10px',padding:'2px 8px'}},'Detached · '+(n.label||'context'))
+                    : h('button',{onClick:()=>this.gotoNote(n),style:{cursor:'pointer',background:'none',border:'none',padding:0,fontFamily:t.mono,fontSize:'11px',letterSpacing:'.04em',color:t.accent}}, (n.label||'context')+'  →'))
+                : h('span',{style:{fontFamily:t.mono,fontSize:'10.5px',letterSpacing:'.08em',textTransform:'uppercase',color:t.muted,border:'1px solid '+t.line,borderRadius:'10px',padding:'2px 8px'}},'General'),
+              h('span',{style:{flex:1}}),
+              h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.muted}},fmtDate(n.updatedAt||n.createdAt))),
+            n.title?h('div',{style:{fontFamily:t.head,fontWeight:700,fontSize:'16px',marginBottom:'3px'}},n.title):null,
+            h('div',{style:{fontSize:'15px',whiteSpace:'pre-wrap',lineHeight:1.5}},n.body),
+            h('div',{style:{display:'flex',gap:'14px',marginTop:'9px'}},
+              h('button',{onClick:()=>editNote(n),style:{background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:t.mono,fontSize:'11px',textTransform:'uppercase',letterSpacing:'.04em',color:t.accent}},'Edit'),
+              h('button',{onClick:()=>{ if(confirm('Delete this note?')) this.deleteNote(n.id); },style:{background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:t.mono,fontSize:'11px',textTransform:'uppercase',letterSpacing:'.04em',color:t.bad}},'Delete')));
+        })));
+  }
+
+  exportData(){
+    const data={}; ['sp:attempts','sp:completed','sp:settings','sp:notes'].forEach(k=>data[k]=LS.get(k,null));
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='curso-espanol-datos.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+
+  /* ===================== SEARCH ===================== */
+  pageSearch(t,nav,query){
+    const q=(query||'').trim(); const nq=normalize(q);
+    const C=window.SP_CONTENT; const results=[];
+    if(nq){
+      C.roadmap.forEach(r=>{ const L=C.lessons[r.id];
+        const hay=normalize(r.title+' '+r.gloss+' '+(r.tags||[]).join(' ')+' '+(L?(L.objectives||[]).join(' '):''));
+        if(hay.includes(nq)){ const lp=lessonTitles(r.order,r.title,r.gloss); results.push({type:'Lesson',title:lp.main,sub:lp.sub||r.gloss,path:'/lesson/'+r.id,avail:!!L}); }
+      });
+      Object.keys(C.vocab).forEach(s=>{const e=C.vocab[s];
+        if(normalize(e.word+' '+e.definition+' '+(e.synonyms||[]).join(' ')).includes(nq))
+          results.push({type:'Word',title:e.word,sub:e.definition,path:'/vocab/'+s,avail:true});
+      });
+      Object.keys(C.lessons).forEach(lid=>{const L=C.lessons[lid];
+        (L.blocks||[]).forEach((b,i)=>{
+          if((b.type==='grammar'||b.type==='cultural'||b.type==='variant')){
+            const txt=normalize((b.title||'')+' '+(b.html||'')+' '+(b.la||'')+' '+(b.eu||'')+' '+(b.note||''));
+            if(txt.includes(nq)) results.push({type:b.type==='cultural'?'Cultural note':(b.type==='variant'?'Variant':'Grammar'),title:b.title||L.title,sub:L.title,path:'/lesson/'+lid,avail:true});
+          }
+        });
+      });
+    }
+    return h('div',null,
+      this.pageTitle(t,'Search',q?('Results for “'+q+'”'):'Search','Search across lessons, vocabulary, grammar notes, cultural notes and variant notes.'),
+      h('form',{onSubmit:(e)=>{e.preventDefault(); const v=this.state.q.trim(); if(v)nav('/search?q='+encodeURIComponent(v));},style:{marginBottom:'24px'}},
+        h('input',{value:this.state.q,placeholder:'Type a word or a topic…',autoFocus:true,onChange:(e)=>this.setState({q:e.target.value}),
+          style:{width:'100%',maxWidth:'480px',padding:'12px 16px',fontSize:'16px',border:'1px solid '+t.line,borderRadius:t.radius,background:t.panel,color:t.ink,outline:'none'}})),
+      !q?null:(!results.length?h('p',{style:{color:t.muted}},'No results found.'):
+        h('div',{style:{display:'flex',flexDirection:'column',gap:'8px'}},
+          results.map((res,i)=>h('a',{key:i,href:'#'+res.path,onClick:(e)=>{e.preventDefault();nav(res.path);},
+            style:{textDecoration:'none',color:t.ink,background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'13px 16px',cursor:'pointer',display:'flex',gap:'12px',alignItems:'baseline'}},
+            h('span',{style:{fontFamily:t.mono,fontSize:'10px',letterSpacing:'.08em',textTransform:'uppercase',color:t.accent,border:'1px solid '+t.line,borderRadius:'10px',padding:'2px 8px',whiteSpace:'nowrap'}},res.type),
+            h('div',{style:{flex:1}},h('div',{style:{fontFamily:t.head,fontWeight:600}},res.title),
+              h('div',{style:{fontSize:'13.5px',color:t.muted,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},res.sub)))))));
+  }
+
+  /* ===================== SOURCES ===================== */
+  pageSources(t,nav){
+    const C=window.SP_CONTENT;
+    return h('div',null,
+      this.pageTitle(t,'References','Sources & bibliography','This course synthesizes an original curriculum from authoritative references. No proprietary course material is reproduced.'),
+      h('div',{style:{display:'flex',flexDirection:'column',gap:'12px'}},
+        C.sources.map(s=>h('div',{key:s.id,style:{background:t.panel,border:'1px solid '+t.line,borderLeft:'3px solid '+t.accent,borderRadius:t.radius,padding:'16px 20px'}},
+          h('div',{style:{display:'flex',gap:'10px',alignItems:'baseline',flexWrap:'wrap'}},
+            h('span',{style:{fontFamily:t.mono,fontSize:'10px',letterSpacing:'.08em',textTransform:'uppercase',color:t.onAccent,background:t.accent,padding:'2px 7px',borderRadius:'3px'}},s.kind),
+            h('span',{style:{fontFamily:t.head,fontWeight:700,fontSize:'16px'}},s.author)),
+          h('div',{style:{fontSize:'15.5px',marginTop:'6px',fontStyle:'italic'}},s.title),
+          h('div',{style:{fontSize:'14px',color:t.muted,marginTop:'6px'}},s.note),
+          s.url?h('a',{href:s.url,target:'_blank',rel:'noopener',style:{fontFamily:t.mono,fontSize:'12px',color:t.accent,marginTop:'8px',display:'inline-block'}},s.url):null))));
+  }
+
+  /* ===================== ABOUT ===================== */
+  pageAbout(t,nav){
+    const C=window.SP_CONTENT;
+    const P=(txt)=>h('p',{style:{fontSize:'16px',maxWidth:'70ch',margin:'10px 0'}},txt);
+    return h('div',null,
+      this.pageTitle(t,'About the course',"How it's built",'Architecture, data, and how to extend the course.'),
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',marginTop:'24px'}},'Tracks & register'),
+      P(C.meta.registerPolicy),
+      P('Main track: '+C.meta.primaryTrack+'. Comparison track: '+C.meta.secondaryTrack+'. Every important difference appears in a highlighted variant note.'),
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',marginTop:'24px'}},'Content architecture'),
+      P('Lesson content is authored as structured, readable data in content/*.js — searchable, version-controllable, and separate from the app code. Interactive widgets (audio, variant notes, vocabulary links, pronunciation practice, exercises, self-check, summary boxes) are reusable components rendered from that content at runtime. Your attempts and progress live separately in your browser\'s local storage; pronunciation recordings live in IndexedDB. A downloadable Astro/MDX starter mirrors this same architecture for self-hosting.'),
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',marginTop:'24px'}},'Pronunciation & audio'),
+      P('Audio uses your browser\'s built-in speech synthesis, preferring a Latin American Spanish voice when your system provides one. Every audio control can also point at a real audio file dropped into a media/ folder later, with no code changes. Pronunciation practice lets you hear the model, record yourself, and compare — multiple attempts, saved locally.'),
+      h('h2',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',marginTop:'24px'}},'Your data'),
+      h('div',{style:{display:'flex',gap:'10px',flexWrap:'wrap',marginTop:'8px'}},
+        this.btn(t,'ghost','Export my data (JSON)',()=>this.exportData()),
+        this.btn(t,'ghost','Test the audio',()=>speak('Hola, bienvenido al curso de español.'))),
+      h('p',{style:{fontSize:'13px',color:t.muted,marginTop:'18px'}},'Dictionary: '+Object.keys(C.vocab).length+' entries · Lessons available: '+C.roadmap.filter(r=>r.status==='available').length+' of '+C.roadmap.length+'.'));
+  }
+
+  /* ---------- shared bits ---------- */
+  btn(t,kind,label,onClick){
+    const base={cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'15px',padding:'11px 18px',borderRadius:t.radius,transition:'opacity .15s'};
+    const styles= kind==='primary'?{...base,background:t.accent,color:t.onAccent,border:'1px solid '+t.accent}
+      :{...base,background:'transparent',color:t.accent,border:'1px solid '+t.accent+'66'};
+    return h('button',{onClick:onClick,style:styles,onMouseDown:(e)=>e.currentTarget.style.opacity='.8',onMouseUp:(e)=>e.currentTarget.style.opacity='1',onMouseLeave:(e)=>e.currentTarget.style.opacity='1'},label);
+  }
+  notFound(t,nav,msg){
+    return h('div',{style:{padding:'80px 0',textAlign:'center'}},
+      h('p',{style:{fontSize:'18px',color:t.muted}},msg),
+      this.btn(t,'primary','Back to home',()=>nav('/dashboard')));
+  }
+
+  stats(){
+    const C=window.SP_CONTENT; const completed=LS.get('sp:completed',[]); const attempts=LS.get('sp:attempts',[]);
+    const avail=C.roadmap.filter(r=>r.status==='available');
+    const scored=attempts.filter(a=>a.total>0);
+    const avg=scored.length?Math.round(scored.reduce((s,a)=>s+a.score/a.total,0)/scored.length*100):null;
+    return {completed,attempts,avail,avg,totalVocab:Object.keys(C.vocab).length};
+  }
+}
+
+/* =================================================================== */
+/* Helpers & sub-components (function components use React hooks)        */
+/* =================================================================== */
+function h(){ return React.createElement.apply(null, arguments); }
+
+function rememberReturn(slug){
+  try{
+    const r=location.hash||'';
+    if(/^#\/lesson\//.test(r)){
+      sessionStorage.setItem('sp:return', JSON.stringify({hash:r, scrollY:window.scrollY||window.pageYOffset||0, slug:slug}));
+    }
+  }catch(e){}
+}
+function highlightVocab(slug, color){
+  try{
+    const els=document.querySelectorAll('main a[href="#/vocab/'+slug+'"]');
+    if(!els.length) return;
+    const first=els[0]; const r=first.getBoundingClientRect();
+    if(r.top<72 || r.top>window.innerHeight-44){ window.scrollTo(0, (window.scrollY||0)+r.top-150); }
+    els.forEach(el=>{ el.style.transition='background-color .35s ease, box-shadow .35s ease'; el.style.borderRadius='3px'; el.style.boxShadow='0 0 0 3px '+color; el.style.backgroundColor=color;
+      setTimeout(()=>{ el.style.backgroundColor='transparent'; el.style.boxShadow='none'; }, 1500); });
+  }catch(e){}
+}
+function VocabLink(props){
+  const slug=props.slug, disp=props.disp, nav=props.nav, t=props.t;
+  const V=(window.SP_CONTENT&&window.SP_CONTENT.vocab)||{};
+  const e=V[slug];
+  const linkStyle={color:t.accent,textDecoration:'none',borderBottom:'1px solid '+t.accent+'66',cursor:'pointer',fontWeight:600,whiteSpace:'nowrap'};
+  const go=(ev)=>{ if(ev&&ev.preventDefault)ev.preventDefault(); rememberReturn(slug); nav('/vocab/'+slug); };
+  const [open,setOpen]=React.useState(false);
+  const [pos,setPos]=React.useState(null);
+  const anchorRef=React.useRef(null); const timer=React.useRef(null); const openTimer=React.useRef(null);
+  const W=288;
+  if(!e){ return h('a',{href:'#/vocab/'+slug,onClick:go,style:linkStyle}, disp); }
+  const OPEN_DELAY=350;
+  const doOpen=()=>{
+    try{ const r=anchorRef.current.getBoundingClientRect();
+      const left=Math.max(8, Math.min(r.left, window.innerWidth - W - 8));
+      setPos({left:left, top:r.bottom+7, bottom:(window.innerHeight - r.top + 7), below:r.top<280});
+    }catch(e2){ setPos(null); }
+    setOpen(true); };
+  const show=()=>{ if(timer.current){clearTimeout(timer.current);timer.current=null;}
+    if(open||openTimer.current) return;
+    openTimer.current=setTimeout(()=>{ openTimer.current=null; doOpen(); }, OPEN_DELAY); };
+  const hide=()=>{ if(openTimer.current){clearTimeout(openTimer.current);openTimer.current=null;}
+    timer.current=setTimeout(()=>setOpen(false),140); };
+  const spk=(e.word||'').replace(/[¿¡?]/g,'').replace(/\s*\/\s*/g,', ');
+  let popStyle=null;
+  if(open&&pos){ popStyle={position:'fixed',left:pos.left+'px',zIndex:120,width:W+'px',maxWidth:'92vw',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,
+    boxShadow:'0 10px 30px rgba(0,0,0,.22)',padding:'11px 13px',textAlign:'left',whiteSpace:'normal',fontWeight:400,fontFamily:t.body,color:t.ink,lineHeight:1.45,cursor:'default'};
+    if(pos.below) popStyle.top=pos.top+'px'; else popStyle.bottom=pos.bottom+'px'; }
+  const pop= (open&&pos) ? h('span',{onMouseEnter:show,onMouseLeave:hide,style:popStyle},
+    h('span',{style:{display:'flex',alignItems:'center',gap:'8px',marginBottom:'5px'}},
+      h('span',{style:{fontFamily:t.head,fontWeight:700,fontSize:'17px',color:t.ink}},e.word),
+      e.pron?h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.accent}},e.pron):null,
+      h('span',{style:{marginLeft:'auto',display:'inline-flex'}},h(SpeakButton,{text:spk,t:t}))),
+    e.pos?h('span',{style:{display:'block',fontFamily:t.head,fontStyle:'italic',color:t.muted,fontSize:'12.5px',marginBottom:'5px'}},e.pos):null,
+    h('span',{style:{display:'block',fontSize:'14.5px',marginBottom:(e.examples&&e.examples.length)?'8px':'9px'}},e.definition),
+    (e.examples&&e.examples.length)?h('span',{style:{display:'flex',gap:'8px',alignItems:'flex-start',borderTop:'1px solid '+t.faint,paddingTop:'8px',marginBottom:'9px'}},
+      h('span',{style:{marginTop:'1px',flex:'0 0 auto'}},h(SpeakButton,{text:e.examples[0].es,t:t})),
+      h('span',null,
+        h('span',{style:{display:'block',fontSize:'14px',fontWeight:500,fontStyle:'italic',color:t.ink}},e.examples[0].es),
+        h('span',{style:{display:'block',fontSize:'13px',color:t.muted,marginTop:'1px'}},e.examples[0].en))):null,
+    h('a',{href:'#/vocab/'+slug,onClick:go,style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.05em',textTransform:'uppercase',color:t.accent,textDecoration:'none',cursor:'pointer'}},'Full entry →')
+  ) : null;
+  return h('span',{ref:anchorRef,style:{position:'relative',display:'inline-block',verticalAlign:'baseline'},onMouseEnter:show,onMouseLeave:hide},
+    h('a',{href:'#/vocab/'+slug,onClick:go,style:linkStyle}, disp),
+    pop);
+}
+function anchorKey(a){ if(!a) return ''; return [a.lessonId||'',a.kind||'',a.blockIndex==null?'':a.blockIndex,a.rowIndex==null?'':a.rowIndex,a.itemIndex==null?'':a.itemIndex,a.slug||'',a.exerciseId||''].join('|'); }
+function isOrphan(a){
+  if(!a) return false; const C=window.SP_CONTENT; const L=C&&C.lessons&&C.lessons[a.lessonId]; if(!L) return true;
+  if(a.kind==='vocab') return !(C.vocab&&C.vocab[a.slug]);
+  if(a.kind==='exercise') return !((L.exercises||[]).some(e=>e.id===a.exerciseId));
+  const blocks=L.blocks||[]; if(a.blockIndex==null||a.blockIndex>=blocks.length) return true; const b=blocks[a.blockIndex]; if(!b) return true;
+  if(a.kind==='row') return (a.rowIndex==null||a.rowIndex>=((b.rows||[]).length));
+  if(a.kind==='item') return (a.itemIndex==null||a.itemIndex>=((b.items||[]).length));
+  return false;
+}
+function flashEl(el,color){ try{ el.style.transition='box-shadow .35s ease, background-color .35s ease'; if(!el.style.borderRadius) el.style.borderRadius='6px'; el.style.boxShadow='0 0 0 3px '+color; setTimeout(()=>{ try{el.style.boxShadow='none';}catch(e){} },1700);}catch(e){} }
+function blockLabel(L,b){ const ln='Lesson '+String(L.order).padStart(2,'0'); const ttl=b.title||b.text||(b.type==='prose'?'paragraph':(b.type==='variant'?(b.title||'variant note'):b.type)); return ln+' · '+String(ttl).replace(/<[^>]+>/g,'').slice(0,52); }
+function NoteIcon(sz){ sz=sz||13; return h('svg',{width:sz,height:sz,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block'}},
+  h('path',{d:'M12 20h9'}), h('path',{d:'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'})); }
+
+function NoteHandle(props){
+  const app=props.app, t=props.t, anchor=props.anchor, label=props.label, placement=props.placement||'block';
+  const notes=props.notes||[]; const has=notes.length>0;
+  const [open,setOpen]=React.useState(false);
+  const [pos,setPos]=React.useState(null);
+  const [editingId,setEditingId]=React.useState(null);
+  const [title,setTitle]=React.useState('');
+  const [body,setBody]=React.useState('');
+  const btnRef=React.useRef(null);
+  const placePop=()=>{ try{ const r=btnRef.current.getBoundingClientRect(); const w=308;
+      const left=Math.max(8, Math.min(r.right-w, window.innerWidth-w-8));
+      setPos({left:left, top:r.bottom+6, bottom:(window.innerHeight-r.top+6), below:r.top<360}); }catch(e){ setPos(null); } };
+  const openEditor=()=>{ placePop(); setEditingId(null); setTitle(''); setBody(''); setOpen(true); };
+  const close=()=>{ setOpen(false); setEditingId(null); setTitle(''); setBody(''); };
+  const startEdit=(n)=>{ setEditingId(n.id); setTitle(n.title||''); setBody(n.body||''); placePop(); };
+  const save=()=>{ const bd=(body||'').trim();
+    if(!bd){ if(editingId) app.deleteNote(editingId); setEditingId(null); setTitle(''); setBody(''); return; }
+    if(editingId) app.updateNote(editingId,{title:(title||'').trim(),body:bd});
+    else app.addNote({scope:'anchored',anchor:anchor,label:label,title:(title||'').trim(),body:bd});
+    setEditingId(null); setTitle(''); setBody(''); };
+  const btnStyle = placement==='inline'
+    ? {display:'inline-flex',alignItems:'center',gap:'2px',cursor:'pointer',padding:'2px 4px',borderRadius:'5px',lineHeight:1,fontFamily:t.mono,
+       background:has?t.accent:'transparent',color:has?t.onAccent:t.muted,border:'1px solid '+(has?t.accent:'transparent'),opacity:has?1:.45}
+    : {display:'inline-flex',alignItems:'center',gap:'3px',cursor:'pointer',padding:'3px 6px',borderRadius:'6px',lineHeight:1,fontFamily:t.mono,
+       background:has?t.accent:t.panel,color:has?t.onAccent:t.muted,border:'1px solid '+(has?t.accent:t.line),boxShadow:'0 1px 3px rgba(0,0,0,.10)'};
+  const showBtn = props.visible || has || open;
+  const btn = showBtn ? h('button',{ref:btnRef, 'data-note-anchor':props.tagAnchor?anchorKey(anchor):undefined,
+      onClick:(e)=>{e.preventDefault();e.stopPropagation(); open?close():openEditor();},
+      title: has?(notes.length+' note'+(notes.length>1?'s':'')+' — click to view'):'Add a note',
+      style:btnStyle}, NoteIcon(placement==='inline'?12:13),
+      has?h('span',{style:{fontSize:'10px',marginLeft:'1px'}},String(notes.length)):null) : null;
+  const linkBtn={background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:t.mono,fontSize:'11px',color:t.accent,textTransform:'uppercase',letterSpacing:'.04em'};
+  const inputStyle={width:'100%',boxSizing:'border-box',padding:'6px 8px',fontSize:'13.5px',fontFamily:t.body,borderRadius:'5px',border:'1px solid '+t.line,background:t.bg,color:t.ink,outline:'none',marginBottom:'6px'};
+  let popStyle=null;
+  if(open&&pos){ popStyle={position:'fixed',left:pos.left+'px',zIndex:201,width:'308px',maxWidth:'92vw',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,
+    boxShadow:'0 14px 40px rgba(0,0,0,.28)',padding:'12px 14px',textAlign:'left',whiteSpace:'normal',fontWeight:400,fontFamily:t.body,color:t.ink,lineHeight:1.45,cursor:'default'};
+    if(pos.below) popStyle.top=pos.top+'px'; else popStyle.bottom=pos.bottom+'px'; }
+  const editor = (open&&pos) ? [
+    h('div',{key:'ov',onClick:close,style:{position:'fixed',inset:0,zIndex:200,background:'transparent'}}),
+    h('div',{key:'pop',style:popStyle},
+      h('div',{style:{fontFamily:t.mono,fontSize:'10px',letterSpacing:'.1em',textTransform:'uppercase',color:t.muted,marginBottom:'8px'}},'Note · '+(label||'')),
+      notes.map(n=>h('div',{key:n.id,style:{borderTop:'1px solid '+t.faint,padding:'8px 0'}},
+        n.title?h('div',{style:{fontWeight:700,fontSize:'13.5px',marginBottom:'2px'}},n.title):null,
+        h('div',{style:{fontSize:'13.5px',whiteSpace:'pre-wrap'}},n.body),
+        h('div',{style:{display:'flex',gap:'12px',marginTop:'5px'}},
+          h('button',{onClick:()=>startEdit(n),style:linkBtn},'Edit'),
+          h('button',{onClick:()=>app.deleteNote(n.id),style:Object.assign({},linkBtn,{color:t.bad})},'Delete')))),
+      h('div',{style:{borderTop:'1px solid '+t.faint,paddingTop:'10px',marginTop:notes.length?'4px':0}},
+        h('input',{value:title,placeholder:'Title (optional)',onChange:(e)=>setTitle(e.target.value),style:inputStyle}),
+        h('textarea',{value:body,placeholder:editingId?'Edit note…':'Write a note…',rows:3,onChange:(e)=>setBody(e.target.value),
+          style:Object.assign({},inputStyle,{resize:'vertical',minHeight:'56px',marginBottom:0})}),
+        h('div',{style:{display:'flex',gap:'8px',marginTop:'8px',justifyContent:'flex-end'}},
+          h('button',{onClick:close,style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'13px',padding:'6px 12px',borderRadius:t.radius,border:'1px solid '+t.line,background:'transparent',color:t.muted}},'Close'),
+          h('button',{onClick:save,style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'13px',padding:'6px 14px',borderRadius:t.radius,border:'1px solid '+t.accent,background:t.accent,color:t.onAccent}},editingId?'Update':'Save'))))
+  ] : null;
+  return h('span',{style:{display:'inline-flex',position:'relative'}}, btn, editor);
+}
+
+function Annotatable(props){
+  const app=props.app, t=props.t, anchor=props.anchor;
+  const key=anchorKey(anchor);
+  const notes=app.notesForKey(key);
+  const [hover,setHover]=React.useState(false);
+  return h('div',{'data-note-anchor':key, style:{position:'relative'}, onMouseEnter:()=>setHover(true), onMouseLeave:()=>setHover(false)},
+    props.children,
+    h('div',{style:{position:'absolute',top:'3px',right:'4px',zIndex:5}},
+      h(NoteHandle,{app:app,t:t,anchor:anchor,label:props.label,notes:notes,visible:hover,placement:'block'})));
+}
+
+function renderRichText(html, nav, t){
+  const V=(window.SP_CONTENT&&window.SP_CONTENT.vocab)||{};
+  html=html||''; const parts=[]; const re=/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g; let last=0,m,key=0;
+  while((m=re.exec(html))){
+    if(m.index>last) parts.push(h('span',{key:key++,dangerouslySetInnerHTML:{__html:html.slice(last,m.index)}}));
+    const slug=m[1].trim(); const disp=(m[2]||(V[slug]&&V[slug].word)||slug);
+    parts.push(h(VocabLink,{key:key++,slug:slug,disp:disp,nav:nav,t:t}));
+    last=re.lastIndex;
+  }
+  if(last<html.length) parts.push(h('span',{key:key++,dangerouslySetInnerHTML:{__html:html.slice(last)}}));
+  return parts;
+}
+
+const THEMES = {
+  light: { name:'Modern academic', bg:'#f6f4ef', panel:'#fffefa', ink:'#23211e', muted:'#6c655d', faint:'#ece6db',
+    accent:'#1f4e5f', accentSoft:'#e7eef0', line:'#ded8cd', onAccent:'#fff',
+    ok:'#2f6b3a', okBg:'#eaf2eb', warn:'#8a5a14', bad:'#a23a2e', badBg:'#f7eae8', cultural:'#8a5a14',
+    head:"'Source Sans 3', system-ui, sans-serif", body:"'Source Sans 3', system-ui, sans-serif",
+    mono:"'IBM Plex Mono', monospace", headWeight:700, titleSpacing:'-0.01em', radius:'7px', headUpper:false },
+  dark:  { name:'Modern academic — dark', bg:'#1a1613', panel:'#221d18', ink:'#ece5d9', muted:'#a59c8f', faint:'#2b251f',
+    accent:'#5cbccf', accentSoft:'#17313a', line:'#352e25', onAccent:'#14110e',
+    ok:'#6fb87c', okBg:'#1b2a1e', warn:'#cda653', bad:'#d9776a', badBg:'#2d1d1a', cultural:'#cda653',
+    head:"'Source Sans 3', system-ui, sans-serif", body:"'Source Sans 3', system-ui, sans-serif",
+    mono:"'IBM Plex Mono', monospace", headWeight:700, titleSpacing:'-0.01em', radius:'7px', headUpper:false },
+};
+
+const LS = {
+  get(k,d){ try{const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} },
+};
+function normalize(s){ return (s||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:"'()]/g,'').replace(/\s+/g,' ').trim(); }
+function fmtDate(ts){ try{ const d=new Date(ts); return d.toLocaleDateString('en',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}); }catch(e){return '';} }
+function kindLabel(k){ return ({mcq:'multiple choice',fill:'fill-in',translate:'translation',flashcards:'vocabulary'})[k]||k; }
+function lessonTitles(order, es, en){
+  order=order||1; es=es||''; en=en||'';
+  if(order<=6) return {main:en||es, sub:es||null};
+  if(order<=13) return {main:es||en, sub:en||null};
+  return {main:es||en, sub:null};
+}
+function lessonShort(order, es, en){
+  const m=lessonTitles(order,es,en).main||es||en||''; return m.split(/[,;:(]/)[0].trim();
+}
+function scoreColor(r,t){ t=t||{}; return r>=0.8?(t.ok||'#2f6b3a'):(r>=0.5?(t.warn||'#8a5a14'):(t.bad||'#a23a2e')); }
+
+let _voices=[];
+function loadVoices(){ try{ _voices=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; }catch(e){ _voices=[]; } }
+function pickVoice(){
+  if(!_voices.length) loadVoices();
+  const pref=['es-us','es-mx','es-419','es-la','es-co','es-ar','es-pe','es-cl'];
+  for(const p of pref){ const v=_voices.find(v=>(v.lang||'').toLowerCase().replace('_','-')===p); if(v)return v; }
+  let v=_voices.find(v=>(v.lang||'').toLowerCase().startsWith('es')); if(v)return v;
+  v=_voices.find(v=>/spanish|español/i.test(v.name||'')); return v||null;
+}
+function speak(text,opts){
+  if(!('speechSynthesis'in window))return; try{speechSynthesis.cancel();}catch(e){}
+  const u=new SpeechSynthesisUtterance(text); const v=pickVoice(); if(v)u.voice=v; u.lang=(v&&v.lang)||'es-MX'; u.rate=(opts&&opts.rate)||0.92; u.pitch=1;
+  try{speechSynthesis.speak(u);}catch(e){}
+}
+
+function SpeakIcon(size){ return h('svg',{width:size||14,height:size||14,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
+  h('polygon',{points:'4 9 4 15 8 15 13 19 13 5 8 9 4 9',fill:'currentColor',stroke:'none'}),
+  h('path',{d:'M17 9a4 4 0 0 1 0 6'}),
+  h('path',{d:'M19.5 6.5a8 8 0 0 1 0 11'})); }
+
+function SunIcon(){ return h('svg',{width:15,height:15,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
+  h('circle',{cx:12,cy:12,r:4}),
+  h('path',{d:'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'})); }
+function MoonIcon(){ return h('svg',{width:15,height:15,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
+  h('path',{d:'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'})); }
+function SpeakButton(props){
+  const t=props.t; const big=props.big;
+  const sz=big?38:30;
+  return h('button',{title:'Listen',onClick:(e)=>{e.preventDefault();e.stopPropagation();speak(props.text,{rate:props.rate});},
+    style:{display:'inline-flex',alignItems:'center',gap:'6px',cursor:'pointer',width:props.label?'auto':sz+'px',height:sz+'px',
+      padding:props.label?'0 12px':0,justifyContent:'center',borderRadius:'50px',border:'1px solid '+t.accent+'55',background:t.accentSoft,color:t.accent}},
+    SpeakIcon(big?16:13), props.label?h('span',{style:{fontFamily:t.head,fontWeight:600,fontSize:'13px'}},props.label):null);
+}
+
+/* ----- Pronunciation record & compare ----- */
+function PronPractice(props){
+  const t=props.t;
+  const [recording,setRecording]=React.useState(false);
+  const [clips,setClips]=React.useState([]); // {url, ts}
+  const [supported,setSupported]=React.useState(true);
+  const [err,setErr]=React.useState('');
+  const mediaRef=React.useRef(null); const chunksRef=React.useRef([]);
+  React.useEffect(()=>{ if(!navigator.mediaDevices||!window.MediaRecorder) setSupported(false); },[]);
+
+  async function start(){
+    setErr('');
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const mr=new MediaRecorder(stream); chunksRef.current=[];
+      mr.ondataavailable=(e)=>{ if(e.data.size) chunksRef.current.push(e.data); };
+      mr.onstop=()=>{ const blob=new Blob(chunksRef.current,{type:'audio/webm'}); const url=URL.createObjectURL(blob);
+        setClips(c=>[{url,ts:Date.now()},...c].slice(0,4)); stream.getTracks().forEach(tr=>tr.stop()); };
+      mediaRef.current=mr; mr.start(); setRecording(true);
+    }catch(e){ setErr('Could not access the microphone. Check your browser permissions.'); setSupported(false); }
+  }
+  function stop(){ try{ mediaRef.current&&mediaRef.current.stop(); }catch(e){} setRecording(false); }
+  function playClip(url){ const a=new Audio(url); a.play(); }
+  function compare(url){ speak(props.text); const a=new Audio(url); setTimeout(()=>a.play(),Math.max(1400, props.text.length*55)); }
+
+  return h('div',{style:{margin:'18px 0',background:t.panel,border:'1px solid '+t.line,borderLeft:'3px solid '+t.accent,borderRadius:t.radius,padding:'16px 20px'}},
+    h('div',{style:{fontFamily:t.mono,fontSize:'11px',letterSpacing:'.14em',textTransform:'uppercase',color:t.accent,marginBottom:'10px'}},'Pronunciation practice'),
+    h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'20px',marginBottom:'4px'}},props.text),
+    props.note?h('div',{style:{fontSize:'13.5px',color:t.muted,marginBottom:'12px'}},props.note):null,
+    h('div',{style:{display:'flex',gap:'8px',flexWrap:'wrap',alignItems:'center'}},
+      h(SpeakButton,{text:props.text,t:t,big:true,label:'Model'}),
+      supported?(recording?
+        h('button',{onClick:stop,style:{display:'inline-flex',alignItems:'center',gap:'7px',cursor:'pointer',padding:'0 14px',height:'38px',borderRadius:'50px',border:'1px solid '+t.bad,background:t.bad,color:'#fff',fontFamily:t.head,fontWeight:600,fontSize:'13px'}},
+          h('span',{style:{width:'9px',height:'9px',borderRadius:'2px',background:'#fff',animation:'sp-rec 1s infinite'}}),'Stop')
+        :h('button',{onClick:start,style:{display:'inline-flex',alignItems:'center',gap:'7px',cursor:'pointer',padding:'0 14px',height:'38px',borderRadius:'50px',border:'1px solid '+t.accent+'55',background:t.bg,color:t.accent,fontFamily:t.head,fontWeight:600,fontSize:'13px'}},
+          h('span',{style:{width:'9px',height:'9px',borderRadius:'50%',background:t.bad}}),'Record'))
+        :h('span',{style:{fontSize:'13px',color:t.muted}},'(Recording not available in this browser)')),
+    err?h('div',{style:{fontSize:'13px',color:t.bad,marginTop:'8px'}},err):null,
+    clips.length?h('div',{style:{marginTop:'14px',display:'flex',flexDirection:'column',gap:'7px'}},
+      clips.map((c,i)=>h('div',{key:c.ts,style:{display:'flex',alignItems:'center',gap:'10px',fontSize:'13px',color:t.muted}},
+        h('span',{style:{fontFamily:t.mono,fontSize:'11px',minWidth:'70px'}},'Attempt '+(clips.length-i)),
+        h('button',{onClick:()=>playClip(c.url),style:{cursor:'pointer',border:'1px solid '+t.line,background:t.bg,color:t.ink,borderRadius:'50px',padding:'4px 12px',fontSize:'12px',fontFamily:t.head,fontWeight:600}},'▶ My voice'),
+        h('button',{onClick:()=>compare(c.url),style:{cursor:'pointer',border:'1px solid '+t.accent+'55',background:t.accentSoft,color:t.accent,borderRadius:'50px',padding:'4px 12px',fontSize:'12px',fontFamily:t.head,fontWeight:600}},'▶▶ Compare (model + me)')))):null);
+}
+
+/* ----- Exercise runner ----- */
+function ExerciseRunner(props){
+  const t=props.t; const ex=props.ex;
+  if(ex.kind==='flashcards') return h(Flashcards,props);
+  const [answers,setAnswers]=React.useState(()=>ex.items.map(()=>ex.kind==='mcq'?-1:''));
+  const [checked,setChecked]=React.useState(false);
+  const [saved,setSaved]=React.useState(false);
+
+  function isCorrect(i){
+    const it=ex.items[i];
+    if(ex.kind==='mcq') return answers[i]===it.answer;
+    const acc=(it.answer||[]).map(normalize); return acc.includes(normalize(answers[i]));
+  }
+  function score(){ let s=0; ex.items.forEach((_,i)=>{ if(isCorrect(i)) s++; }); return s; }
+  function check(){
+    setChecked(true);
+    if(!saved){ const s=score(); props.onSave({exId:ex.id,lessonId:props.lessonId,kind:ex.kind,title:ex.title,score:s,total:ex.items.length}); setSaved(true); }
+  }
+  function reset(){ setAnswers(ex.items.map(()=>ex.kind==='mcq'?-1:'')); setChecked(false); setSaved(false); }
+
+  const s=checked?score():null;
+  return h('div',{style:{margin:'18px 0',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'18px 20px'}},
+    h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:'10px',flexWrap:'wrap',marginBottom:'4px'}},
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'17px'}},ex.title),
+      h('span',{style:{fontFamily:t.mono,fontSize:'10.5px',letterSpacing:'.08em',textTransform:'uppercase',color:t.muted,border:'1px solid '+t.line,borderRadius:'10px',padding:'2px 9px'}},kindLabel(ex.kind))),
+    ex.instructions?h('div',{style:{fontSize:'13.5px',color:t.muted,marginBottom:'14px'}},ex.instructions):null,
+    h('div',{style:{display:'flex',flexDirection:'column',gap:'14px'}},
+      ex.items.map((it,i)=>h('div',{key:i},
+        h('div',{style:{fontSize:'15.5px',marginBottom:'7px'}},h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.accent,marginRight:'8px'}},(i+1)+'.'),
+          ex.kind==='translate'?h('span',null,it.prompt,h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.muted,marginLeft:'8px'}},it.direction==='es-en'?'(ES→EN)':'(EN→ES)')):
+          ex.kind==='fill'?it.prompt:it.q),
+        ex.kind==='mcq'?h('div',{style:{display:'flex',flexDirection:'column',gap:'6px'}},
+          it.options.map((op,oi)=>{
+            const sel=answers[i]===oi; const correct=checked&&oi===it.answer; const wrongSel=checked&&sel&&oi!==it.answer;
+            return h('label',{key:oi,style:{display:'flex',alignItems:'center',gap:'9px',cursor:checked?'default':'pointer',padding:'8px 12px',borderRadius:t.radius,
+              border:'1px solid '+(correct?t.ok:(wrongSel?t.bad:(sel?t.accent:t.line))),
+              background:correct?t.okBg:(wrongSel?t.badBg:(sel?t.accentSoft:t.bg))}},
+              h('input',{type:'radio',name:ex.id+'_'+i,checked:sel,disabled:checked,onChange:()=>{const a=answers.slice();a[i]=oi;setAnswers(a);},style:{accentColor:t.accent}}),
+              h('span',{style:{fontSize:'15px'}},op),
+              correct?h('span',{style:{marginLeft:'auto',color:t.ok,fontWeight:700}},'✓'):null,
+              wrongSel?h('span',{style:{marginLeft:'auto',color:t.bad,fontWeight:700}},'✗'):null);
+          }))
+        :h('input',{value:answers[i],disabled:checked,placeholder:'Your answer…',
+            onChange:(e)=>{const a=answers.slice();a[i]=e.target.value;setAnswers(a);},
+            onKeyDown:(e)=>{if(e.key==='Enter'&&!checked)check();},
+            style:{width:'100%',maxWidth:'440px',padding:'9px 13px',fontSize:'15.5px',borderRadius:t.radius,outline:'none',
+              border:'1px solid '+(checked?(isCorrect(i)?t.ok:t.bad):t.line),
+              background:checked?(isCorrect(i)?t.okBg:t.badBg):t.bg,color:t.ink}}),
+        checked?h('div',{style:{fontSize:'13.5px',marginTop:'6px',color:isCorrect(i)?t.ok:t.warn}},
+          isCorrect(i)?'✓ Correct. ':'✗ ', !isCorrect(i)&&ex.kind!=='mcq'?h('span',null,'Answer: ',h('b',null,(it.answer||[])[0]),'. '):null,
+          (it.explain||it.note||'')):
+          (it.hint&&ex.kind!=='mcq'?h('div',{style:{fontSize:'12.5px',color:t.muted,marginTop:'4px',fontStyle:'italic'}},'Hint: '+it.hint):null)))),
+    h('div',{style:{display:'flex',alignItems:'center',gap:'12px',marginTop:'16px'}},
+      checked?h('button',{onClick:reset,style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'9px 16px',borderRadius:t.radius,border:'1px solid '+t.accent+'66',background:'transparent',color:t.accent}},'Try again')
+        :h('button',{onClick:check,style:{cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'9px 18px',borderRadius:t.radius,border:'1px solid '+t.accent,background:t.accent,color:t.onAccent}},'Check'),
+      checked?h('span',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'16px',color:scoreColor(s/ex.items.length,t)}},'Score: '+s+' / '+ex.items.length):null,
+      checked&&saved?h('span',{style:{fontFamily:t.mono,fontSize:'11px',color:t.muted}},'✓ saved to history'):null));
+}
+
+function Flashcards(props){
+  const t=props.t; const ex=props.ex;
+  const [i,setI]=React.useState(0); const [flip,setFlip]=React.useState(false);
+  const [grades,setGrades]=React.useState({}); const [done,setDone]=React.useState(false); const [saved,setSaved]=React.useState(false);
+  const card=ex.items[i];
+  function grade(g){ const ng={...grades,[i]:g}; setGrades(ng);
+    if(i<ex.items.length-1){ setI(i+1); setFlip(false); }
+    else { setDone(true); if(!saved){ const known=Object.values(ng).filter(x=>x==='known').length; props.onSave({exId:ex.id,lessonId:props.lessonId,kind:'flashcards',title:ex.title,score:known,total:ex.items.length}); setSaved(true);} }
+  }
+  function restart(){ setI(0); setFlip(false); setGrades({}); setDone(false); setSaved(false); }
+  if(done){ const known=Object.values(grades).filter(x=>x==='known').length;
+    return h('div',{style:{margin:'18px 0',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'24px',textAlign:'center'}},
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'18px',marginBottom:'6px'}},ex.title),
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'30px',color:scoreColor(known/ex.items.length,t)}},'You knew '+known+' of '+ex.items.length),
+      h('button',{onClick:restart,style:{marginTop:'14px',cursor:'pointer',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'9px 18px',borderRadius:t.radius,border:'1px solid '+t.accent,background:t.accent,color:t.onAccent}},'Review again'));
+  }
+  return h('div',{style:{margin:'18px 0',background:t.panel,border:'1px solid '+t.line,borderRadius:t.radius,padding:'18px 20px'}},
+    h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:'12px'}},
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'17px'}},ex.title),
+      h('span',{style:{fontFamily:t.mono,fontSize:'12px',color:t.muted}},(i+1)+' / '+ex.items.length)),
+    h('div',{onClick:()=>setFlip(!flip),style:{cursor:'pointer',userSelect:'none',background:t.bg,border:'1px solid '+t.line,borderRadius:t.radius,
+      minHeight:'120px',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'8px',padding:'24px',textAlign:'center'}},
+      h('div',{style:{fontFamily:t.mono,fontSize:'10px',letterSpacing:'.12em',textTransform:'uppercase',color:t.muted}},flip?'Meaning':'Spanish'),
+      h('div',{style:{fontFamily:t.head,fontWeight:t.headWeight,fontSize:'26px'}},flip?card.back:card.front),
+      !flip?h('div',{onClick:(e)=>{e.stopPropagation();speak(card.front);},style:{marginTop:'4px'}},h(SpeakButton,{text:card.front,t:t})):null,
+      h('div',{style:{fontFamily:t.mono,fontSize:'11px',color:t.accent,marginTop:'4px'}},flip?'':'(tap to flip)')),
+    flip?h('div',{style:{display:'flex',gap:'10px',marginTop:'14px',justifyContent:'center'}},
+      h('button',{onClick:()=>grade('review'),style:{cursor:'pointer',flex:1,maxWidth:'200px',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'10px',borderRadius:t.radius,border:'1px solid '+t.line,background:t.bg,color:t.muted}},'Review'),
+      h('button',{onClick:()=>grade('known'),style:{cursor:'pointer',flex:1,maxWidth:'200px',fontFamily:t.head,fontWeight:600,fontSize:'14px',padding:'10px',borderRadius:t.radius,border:'1px solid '+t.ok,background:t.okBg,color:t.ok}},'I knew it ✓')):
+      h('div',{style:{textAlign:'center',marginTop:'12px',fontSize:'13px',color:t.muted}},'Flip the card to grade yourself.'));
+}
+</script>
+</body>
+</html>
